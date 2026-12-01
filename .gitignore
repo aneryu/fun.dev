@@ -6,3 +6,4 @@
 .dev.vars.*
 .claude/worktrees/
 test-results/
+renders/

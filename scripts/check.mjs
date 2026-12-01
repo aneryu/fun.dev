@@ -63,7 +63,6 @@ async function walk(dir) {
       if (check.status !== 0) {
         errors.push(`${relative(root, full)}: ${check.stderr.trim()}`);
       }
-      // Strip template literals before scanning ES module imports
       const withoutTemplates = text.replace(/`[\s\S]*?`/g, '""');
       for (const m of withoutTemplates.matchAll(/\b(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g)) {
         await checkReference(full, m[1]);
@@ -73,10 +72,13 @@ async function walk(dir) {
 }
 
 async function checkHomeDependencyIsolation() {
-  const forbiddenOnHome = new Set([
-    resolve(root, "kernel/sdf-editor.js"),
-    resolve(root, "kernel/webgl2-fallback.js"),
+  const forbiddenPrefixes = [
+    resolve(root, "video") + "/",
+    resolve(root, "videos") + "/",
+  ];
+  const forbiddenExact = new Set([
     resolve(root, "studio.js"),
+    resolve(root, "studio-i18n.js"),
   ]);
   const visited = new Set();
   const queue = [resolve(root, "home.js")];
@@ -86,7 +88,7 @@ async function checkHomeDependencyIsolation() {
     if (visited.has(cur)) continue;
     visited.add(cur);
 
-    if (forbiddenOnHome.has(cur)) {
+    if (forbiddenExact.has(cur) || forbiddenPrefixes.some((p) => cur.startsWith(p))) {
       errors.push(`Dependency isolation violation: site/home.js transitively imports ${relative(root, cur)}`);
       continue;
     }

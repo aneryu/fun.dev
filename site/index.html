@@ -6,12 +6,12 @@
     <title>fun.dev — Code for fun</title>
     <meta
       name="description"
-      content="fun.dev: Code for fun, not work. A playful WebGPU 3D Signed Distance Field (SDF) corner of the internet."
+      content="fun.dev: Code for fun, not work. Experiments in code-generated WebGPU + WGSL video."
     >
     <meta property="og:title" content="fun.dev — Code for fun">
     <meta
       property="og:description"
-      content="Code for fun, not work. A playful WebGPU 3D Signed Distance Field (SDF) corner of the internet."
+      content="Code for fun, not work. Experiments in code-generated WebGPU + WGSL video."
     >
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://fun.dev/">
@@ -19,7 +19,6 @@
     <link rel="canonical" href="https://fun.dev/">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
-    <noscript><style>.poster-fallback[hidden]{display:flex!important}</style></noscript>
   </head>
   <body>
     <header class="top-bar">
@@ -45,10 +44,9 @@
           <p class="intro" data-i18n="intro">Things I make for fun.</p>
         </section>
 
-        <section class="stage-column" aria-label="3D Interactive Stage" data-i18n-aria="ariaStage">
+        <section class="stage-column" aria-label="Rubber duck poster" data-i18n-aria="ariaPosterStage">
           <div class="stage-viewport">
-            <canvas id="sdf-canvas" tabindex="0" aria-label="Interactive 3D Bath Duck Canvas" data-i18n-aria="ariaCanvas"></canvas>
-            <div id="poster-fallback" class="poster-fallback" hidden>
+            <div class="poster-fallback">
               <svg class="poster-svg" viewBox="0 0 360 320" role="img" aria-label="Rubber duck illustration" data-i18n-aria="ariaPoster">
                 <ellipse cx="180" cy="272" rx="118" ry="20" fill="#211F17" opacity="0.14"/>
                 <path
@@ -75,9 +73,6 @@
                   stroke-width="5"
                 />
               </svg>
-              <p id="poster-message" class="poster-message" data-i18n="unsupported">
-                WebGPU is unavailable in this browser; showing the static rubber duck poster.
-              </p>
             </div>
           </div>
         </section>

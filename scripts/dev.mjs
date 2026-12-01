@@ -15,14 +15,25 @@ const MIME_TYPES = {
   ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
+  ".wgsl": "text/plain; charset=utf-8",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
 };
 
-export function createStaticServer(siteRoot = root, tlsOptions = null) {
+export function createStaticServer(siteRoot = root, tlsOptions = null, onFramePost = null) {
   const handler = async (req, res) => {
     try {
       const url = new URL(req.url || "/", "http://127.0.0.1");
+      if (onFramePost && req.method === "POST" && url.pathname === "/__frame") {
+        await onFramePost(req, res);
+        return;
+      }
       let relPath = decodeURIComponent(url.pathname);
       if (relPath.endsWith("/")) relPath += "index.html";
       let filePath = resolve(siteRoot, `.${relPath}`);
