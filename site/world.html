@@ -7,6 +7,11 @@
     <meta name="description" content="Explore fun.dev in first person — a minimalist 3D open world built with clean ink lines, flat colour blocks, and living stick-figure citizens." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/world/world.css" />
+    <link rel="manifest" href="/world.webmanifest" />
+    <meta name="theme-color" content="#FFF7D6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <canvas id="stage" aria-label="Paper Town 3D open world"></canvas>
@@ -22,6 +27,7 @@
         <div class="controls-bar">
           <a id="assets-link" class="btn solid nav-link" href="/assets">资产库</a>
           <button id="lang-btn" class="btn solid" type="button">EN</button>
+          <button id="fs-btn" class="btn solid fs-btn" type="button" aria-label="全屏" title="全屏" hidden>⛶</button>
           <button id="help-btn" class="btn solid" type="button" aria-label="Controls and info">?</button>
         </div>
       </header>
@@ -47,6 +53,11 @@
 
       <div id="bubbles" class="bubbles" aria-live="polite"></div>
       <div id="toast" class="toast" role="status" hidden></div>
+      <div id="rotate-hint" class="rotate-hint" role="status" hidden>
+        <span class="rotate-icon" aria-hidden="true">⟲</span>
+        <span id="rotate-text">横过来玩更舒服</span>
+        <button id="rotate-dismiss" class="btn solid" type="button">知道了</button>
+      </div>
       <div id="hand" class="hand-bar">
         <span id="hand-label" class="hand-label" hidden></span>
         <div id="pockets" class="pockets"></div>

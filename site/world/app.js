@@ -62,6 +62,10 @@ const UI_COPY = {
     close: "关闭",
     help: "?",
     langLabel: "EN",
+    fsEnter: "全屏",
+    fsExit: "退出全屏",
+    rotate: "横过来玩更舒服",
+    rotateOk: "知道了",
     assets: "资产库",
     jump: "跳跃",
     act: "交互",
@@ -105,6 +109,10 @@ const UI_COPY = {
     close: "Close",
     help: "?",
     langLabel: "中",
+    fsEnter: "Full screen",
+    fsExit: "Exit full screen",
+    rotate: "Turn your phone sideways — it plays better",
+    rotateOk: "Got it",
     assets: "Assets",
     jump: "Jump",
     act: "Act",
@@ -261,6 +269,10 @@ export async function bootWorld() {
     keysEl.innerHTML = `<div>${c.keyMove}</div><div>${c.keyLook}</div><div>${c.keyInteract}</div><div>${c.keyJump}</div>`;
     statusEl.textContent = renderer.backend;
     langBtn.textContent = c.langLabel;
+    if (typeof syncFullscreen === "function" && fsBtn) {
+      fsBtn.title = isFullscreen() ? c.fsExit : c.fsEnter;
+      fsBtn.setAttribute("aria-label", fsBtn.title);
+    }
     if (assetsLinkEl) assetsLinkEl.textContent = c.assets;
     helpBtn.textContent = c.help;
     touchActBtn.textContent = c.act;
@@ -384,6 +396,85 @@ export async function bootWorld() {
     }
   }
 
+  // ---- Full screen + landscape ----------------------------------------------------------------
+  const fsBtn = document.getElementById("fs-btn");
+  const rotateHintEl = document.getElementById("rotate-hint");
+  const root = document.documentElement;
+  const fsSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  async function enterFullscreen() {
+    try {
+      if (root.requestFullscreen) await root.requestFullscreen({ navigationUI: "hide" });
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    } catch {
+      return;
+    }
+    // Phones: hold landscape while full screen (supported on Android; iOS ignores it).
+    if (isTouch) {
+      try {
+        await screen.orientation?.lock?.("landscape");
+      } catch {
+        // not allowed here; the rotate hint covers it
+      }
+    }
+  }
+  function exitFullscreen() {
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // ignore
+    }
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+  function syncFullscreen() {
+    const c = UI_COPY[lang] || UI_COPY.zh;
+    const on = isFullscreen();
+    fsBtn.hidden = !fsSupported;
+    fsBtn.textContent = on ? "✕" : "⛶";
+    fsBtn.title = on ? c.fsExit : c.fsEnter;
+    fsBtn.setAttribute("aria-label", fsBtn.title);
+    fsBtn.setAttribute("aria-pressed", String(on));
+    document.body.classList.toggle("is-fullscreen", on);
+    resize();
+  }
+  fsBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (isFullscreen()) exitFullscreen();
+    else enterFullscreen();
+  });
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  document.addEventListener("webkitfullscreenchange", syncFullscreen);
+
+  // Portrait phones get a gentle, dismissible nudge to turn sideways.
+  const portraitQuery = window.matchMedia?.("(orientation: portrait)");
+  let rotateDismissed = false;
+  try {
+    rotateDismissed = sessionStorage.getItem("fundev-rotate-ok") === "1";
+  } catch {
+    // ignore
+  }
+  function syncRotateHint() {
+    const c = UI_COPY[lang] || UI_COPY.zh;
+    document.getElementById("rotate-text").textContent = c.rotate;
+    document.getElementById("rotate-dismiss").textContent = c.rotateOk;
+    rotateHintEl.hidden = !(isTouch && started && portraitQuery?.matches && !rotateDismissed);
+  }
+  document.getElementById("rotate-dismiss").addEventListener("click", (e) => {
+    e.stopPropagation();
+    rotateDismissed = true;
+    try {
+      sessionStorage.setItem("fundev-rotate-ok", "1");
+    } catch {
+      // ignore
+    }
+    syncRotateHint();
+  });
+  portraitQuery?.addEventListener?.("change", () => {
+    syncRotateHint();
+    resize();
+  });
+
   // UI listeners
   enterBtn.addEventListener("click", () => {
     started = true;
@@ -392,8 +483,11 @@ export async function bootWorld() {
       canvas.requestPointerLock?.()?.catch?.(() => {});
     } else {
       touchControlsEl.classList.add("active");
+      // On phones, entering the world goes full screen (and landscape where allowed).
+      if (fsSupported && !isFullscreen()) enterFullscreen();
     }
     syncText();
+    syncRotateHint();
   });
 
   helpBtn.addEventListener("click", () => {
@@ -407,6 +501,7 @@ export async function bootWorld() {
     lang = lang === "zh" ? "en" : "zh";
     try { localStorage.setItem("fundev-lang", lang); } catch {}
     syncText();
+    syncRotateHint();
   });
 
   promptEl.addEventListener("click", triggerInteract);
@@ -638,7 +733,10 @@ export async function bootWorld() {
       canvas.height = h;
     }
   }
+  syncFullscreen();
   window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", () => setTimeout(resize, 150));
+  window.visualViewport?.addEventListener("resize", resize);
   resize();
   syncText();
 

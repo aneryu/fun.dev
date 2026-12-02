@@ -1,0 +1,11 @@
+{
+  "name": "fun.dev — Paper Town",
+  "short_name": "Paper Town",
+  "start_url": "/world",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#FBF8EF",
+  "theme_color": "#FFF7D6",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
