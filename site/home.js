@@ -3,25 +3,17 @@ import { detectLocale } from "./locale.js";
 const UI_TEXT = {
   zh: {
     intro: "做点好玩的东西。",
-    openStudio: "Studio ↗",
     ariaHero: "项目介绍",
     ariaPosterStage: "小黄鸭海报",
     ariaPoster: "小黄鸭静态插画",
   },
   en: {
     intro: "Things I make for fun.",
-    openStudio: "Studio ↗",
     ariaHero: "Identity",
     ariaPosterStage: "Rubber duck poster",
     ariaPoster: "Rubber duck illustration",
   },
 };
-
-const urlParams = new URLSearchParams(window.location.search);
-const studioLink = document.querySelector("#open-studio-link");
-if (studioLink && urlParams.has("lang")) {
-  studioLink.href = `/studio?lang=${encodeURIComponent(urlParams.get("lang"))}`;
-}
 
 function applyLocale() {
   const locale = detectLocale();

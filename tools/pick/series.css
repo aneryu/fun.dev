@@ -1,0 +1,38 @@
+/* The series desk: one large player and the list of episodes beside it. */
+.watch {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+  gap: 16px;
+  padding: 4px 20px 12px;
+}
+.screen { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.screen video {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background: #fff;
+  border: 2px solid var(--ink);
+  object-fit: contain;
+}
+.screen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.screen-bar .spacer { flex: 1; }
+.aspects { display: flex; }
+.aspects button + button { border-left: 0; }
+.missing { margin: 6px 0 0; color: var(--beak-deep); }
+
+.episodes { list-style: none; margin: 0; padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.episodes li { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 6px; border: 2px solid var(--ink); background: var(--cream); }
+.episodes li.playing { background: #fff; outline: 4px solid var(--water-deep); }
+.episodes .pick { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; white-space: normal; }
+.episodes .pick:hover { background: none; text-decoration: underline; }
+.episodes .no { font-weight: 700; white-space: nowrap; }
+.episodes .len { margin-left: auto; color: var(--brown); font-size: 0.8rem; white-space: nowrap; }
+.episodes input { width: 100%; font-size: 0.85rem; }
+
+@media (max-width: 760px) {
+  .watch { grid-template-columns: 1fr; overflow: auto; }
+  .screen video { max-height: 70vh; }
+  .episodes { overflow: visible; }
+}

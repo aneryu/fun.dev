@@ -5,6 +5,7 @@ import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { hostname, networkInterfaces } from "node:os";
+import { handleTools } from "./tools.mjs";
 
 const root = resolve(fileURLToPath(new URL("../site/", import.meta.url)));
 
@@ -26,7 +27,8 @@ const MIME_TYPES = {
   ".mp4": "video/mp4",
 };
 
-export function createStaticServer(siteRoot = root, tlsOptions = null, onFramePost = null) {
+// `tools` adds the local-only production pages (/__pick, /__renders) on top of the site.
+export function createStaticServer(siteRoot = root, tlsOptions = null, onFramePost = null, tools = false) {
   const handler = async (req, res) => {
     try {
       const url = new URL(req.url || "/", "http://127.0.0.1");
@@ -34,6 +36,7 @@ export function createStaticServer(siteRoot = root, tlsOptions = null, onFramePo
         await onFramePost(req, res);
         return;
       }
+      if (tools && (await handleTools(req, res, url))) return;
       let relPath = decodeURIComponent(url.pathname);
       if (relPath.endsWith("/")) relPath += "index.html";
       let filePath = resolve(siteRoot, `.${relPath}`);
@@ -112,13 +115,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const httpsPort = Number(process.env.HTTPS_PORT) || 8443;
   const host = process.env.HOST || "0.0.0.0";
   const lan = lanAddresses();
-  const server = createStaticServer();
+  const server = createStaticServer(root, null, null, true);
   server.listen(port, host, () => {
     console.log(`HTTP  server: http://localhost:${port}`);
+    console.log(`Picking desk: http://localhost:${port}/__pick (local only, not deployed)`);
   });
   ensureSelfSignedCert()
     .then((tls) => {
-      const httpsServer = createStaticServer(root, tls);
+      const httpsServer = createStaticServer(root, tls, null, true);
+      // Something else (e.g. `tailscale serve`) may already own the port; HTTP keeps working.
+      httpsServer.on("error", (err) => console.warn(`HTTPS server not started: ${err.message}`));
       httpsServer.listen(httpsPort, host, () => {
         for (const ip of lan) console.log(`HTTPS server: https://${ip}:${httpsPort} (self-signed, for WebGPU on other devices)`);
       });

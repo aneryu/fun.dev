@@ -18,9 +18,9 @@ blue.
 The page should feel lightweight, curious, and personal. Prefer one strong idea
 over a collection of polished portfolio components. The homepage (`/`) pairs the
 minimalist `Code for / − work. / + fun.` poster identity (`Things I make for fun.`)
-with a crisp local SVG rubber duck on the Duck Yellow canvas, plus a lightweight
-`Studio ↗` entry point in the top bar that opens the standalone `/studio`
-code-generated video studio (WebGPU + WGSL). Inside `/studio`, Duck Yellow and
+with a crisp local SVG rubber duck on the Duck Yellow canvas. The standalone `/studio`
+code-generated video studio (WebGPU + WGSL) is hidden for now: it has no entry on the
+homepage or in the sitemap, but its address still works. Inside `/studio`, Duck Yellow and
 Duck Cream surfaces frame a dark Ink viewport (`#16140F`) so procedural shaders
 and 3D WebGPU video frames stay vivid and readable.
 
@@ -74,7 +74,7 @@ signal that the site must look like a terminal.
 ## Layout
 
 - Use a full-viewport yellow canvas.
-- Keep the `fun.dev` wordmark in the top-left corner and a lightweight `Studio ↗` entry in the top-right corner.
+- Keep the `fun.dev` wordmark in the top-left corner. The top-right corner is empty while `/studio` is hidden.
 - On the minimalist `/` homepage, balance the left-hand `Code for / − work. / + fun.` hero statement (`Things I make for fun.`) with the right-hand rubber duck SVG poster on desktop, and stack vertically on mobile without extra control panels, badges, or captions.
 - On `/studio`, give the WebGPU video viewport and timeline scrubbing controls primary visual focus, with Duck Cream panels (`#FFF7D6`) and `2px` Duck Ink (`#211F17`) borders for scene selection, transport, export actions, and source inspection.
 - Preserve generous empty space; do not fill the page to prove it has content.

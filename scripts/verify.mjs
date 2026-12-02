@@ -68,8 +68,9 @@ try {
     })`
   );
   if (homeDesktop.overflow) throw new Error("Homepage desktop has horizontal overflow.");
-  if (!homeDesktop.hasStudioLink || !homeDesktop.hasDuckSvg) {
-    throw new Error(`Homepage missing expected elements: ${JSON.stringify(homeDesktop)}`);
+  // /studio is hidden for now: the page still works but the homepage must not link to it.
+  if (homeDesktop.hasStudioLink || !homeDesktop.hasDuckSvg) {
+    throw new Error(`Homepage has unexpected elements: ${JSON.stringify(homeDesktop)}`);
   }
   await saveScreenshot(cdp, sessionId, "home-desktop.png");
 

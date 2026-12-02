@@ -40,7 +40,11 @@ export function startHeadlessChrome({ width = 1280, height = 800, cpu = false } 
     `--window-size=${width},${height}`,
   ];
 
-  if (cpu || !isMac) {
+  // CHROME_HW=1 asks for the real GPU through Vulkan (needs a Chrome build that supports it, set
+  // with CHROME_PATH); otherwise Linux and --cpu runs use the SwiftShader software adapter.
+  if (process.env.CHROME_HW === "1" && !cpu) {
+    args.push("--enable-features=Vulkan,VulkanFromANGLE", "--use-angle=vulkan", "--ignore-gpu-blocklist");
+  } else if (cpu || !isMac) {
     args.push(
       "--enable-features=Vulkan",
       "--use-vulkan=swiftshader",

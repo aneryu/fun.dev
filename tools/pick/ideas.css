@@ -1,0 +1,35 @@
+body.ideas { height: auto; min-height: 100%; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.kinds button { padding: 3px 10px; font-size: 0.85rem; }
+
+.board {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
+  padding: 8px 20px 20px;
+  align-content: start;
+}
+
+.idea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  background: var(--cream);
+}
+.idea[hidden] { display: none; }
+.idea.chosen { background: #fff; outline: 4px solid var(--water-deep); outline-offset: -2px; }
+.idea .kind { font-size: 0.75rem; color: var(--brown); }
+.idea h2 { margin: 0; font-size: 1.05rem; }
+.idea p { margin: 0; font-size: 0.88rem; line-height: 1.55; flex: 1; }
+.idea .cast { font-size: 0.75rem; color: var(--brown); }
+.idea .row { display: flex; gap: 8px; margin-top: 4px; }
+.idea .row input { flex: 1; min-width: 0; }
+
+body.ideas .desk-foot { position: sticky; bottom: 0; }
+
+@media (max-width: 760px) {
+  .board { padding: 8px 12px 16px; }
+}

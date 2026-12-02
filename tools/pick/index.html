@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>选片台 — fun.dev</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/__pick/pick.css">
+  </head>
+  <body>
+    <header class="desk-head">
+      <h1><span class="desk-name">选片台</span> <span id="round-title"></span></h1>
+      <p id="round-question"></p>
+    </header>
+
+    <main id="grid" class="grid" aria-label="候选方案"></main>
+
+    <footer class="desk-foot">
+      <div class="transport">
+        <button id="play" type="button" aria-pressed="true">暂停</button>
+        <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="时间轴">
+        <output id="clock" for="scrub">0.0 / 0.0</output>
+        <div class="aspect" role="group" aria-label="画幅">
+          <button id="aspect-landscape" type="button" aria-pressed="true">横屏</button>
+          <button id="aspect-portrait" type="button" aria-pressed="false">竖屏</button>
+        </div>
+      </div>
+      <div class="verdict">
+        <label class="note-label" for="note">总的想法（可不填）</label>
+        <input id="note" type="text" autocomplete="off" placeholder="比如：线条用第二个的，但黄色想保留">
+        <button id="none" type="button" aria-pressed="false">都不满意</button>
+        <button id="save" type="button" class="primary">提交选择</button>
+        <span id="status" role="status" aria-live="polite"></span>
+      </div>
+    </footer>
+
+    <script type="module" src="/__pick/pick.js"></script>
+  </body>
+</html>
