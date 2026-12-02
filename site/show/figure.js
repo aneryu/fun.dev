@@ -135,12 +135,46 @@ function drawFace(d, fig, joints, o) {
   for (const side of [-1, 1]) {
     const x = side * FACE.eyeX;
     if (facingUs(on(x, FACE.eyeY)) < 0.22) continue;
-    if (face.eyes >= 0.8) {
+    const winkShut = face.eyeStyle === "wink" && side === 1;
+    const happyArc = face.eyeStyle === "happy";
+    if (!winkShut && !happyArc && face.eyes >= 0.8) {
       d.ball(on(x, FACE.eyeY), r * 0.085 * fig.eyeScale * Math.min(face.eyes, 1.7), { fill: d.look.ink }, { width: 0.3, wobble: 0 });
     } else {
-      // Half-lidded is a dash; shut is a dash that curves up when happy.
-      const lift = face.eyes < 0.2 ? 0.07 * Math.max(0, face.smile) : 0;
+      // Half-lidded is a dash; shut/happy/wink curves up cleanly.
+      const lift = (happyArc || winkShut || face.eyes < 0.2) ? 0.09 * Math.max(0.4, face.smile) : 0;
       d.stroke([on(x - 0.13, FACE.eyeY), on(x, FACE.eyeY + lift), on(x + 0.13, FACE.eyeY)], pen);
+    }
+  }
+
+  // Optional rosy blush cheeks
+  if (face.blush) {
+    const blushColor = Array.isArray(face.blush) ? face.blush : [0.9, 0.55, 0.42];
+    for (const side of [-1, 1]) {
+      const p = on(side * (FACE.eyeX + 0.16), FACE.eyeY - 0.28);
+      if (facingUs(p) > 0.18) d.disc(addScaled(c, sub(p, c), 1.01), r * 0.12, blushColor);
+    }
+  }
+
+  // Optional mustache / beard
+  if (face.facialHair === "mustache") {
+    const mPts = [
+      on(-0.34, FACE.mouthY + 0.13),
+      on(-0.14, FACE.mouthY + 0.19),
+      on(0, FACE.mouthY + 0.14),
+      on(0.14, FACE.mouthY + 0.19),
+      on(0.34, FACE.mouthY + 0.13),
+    ];
+    if (visible(mPts).length > 2) d.stroke(visible(mPts), { ...pen, width: pen.width * 1.9 });
+  } else if (face.facialHair === "beard") {
+    const bPts = [
+      on(-0.48, FACE.mouthY + 0.08),
+      on(-0.32, FACE.mouthY - 0.24),
+      on(0, FACE.mouthY - 0.34),
+      on(0.32, FACE.mouthY - 0.24),
+      on(0.48, FACE.mouthY + 0.08),
+    ];
+    if (visible(bPts).length > 2) {
+      d.stroke(visible(bPts), { ...pen, width: pen.width * 2.4 });
     }
   }
 
@@ -360,16 +394,54 @@ function drawTorso(d, fig, joints, body, o) {
   return { point, front };
 }
 
-// A trouser leg: colour wrapped round the leg along a path, with its two edges and a cuff.
-function trouserLeg(d, path, r0, r1, color, o) {
+// Continuous lofted tube along a 3D polyline: shared rings (zero z-fighting discs),
+// clean silhouette strokes on both sides, optional start/end caps and cuff ring.
+function loftLimb(d, path, r0, r1, color, o, { capStart = false, capEnd = true, ringEnd = true } = {}) {
   const pen = { ...o, width: o.width * 0.85 };
-  const n = path.length - 1;
+  const n = path.length;
+  if (n < 2) return;
+  const sides = 14;
+  const view = normalize(sub(path[Math.floor(n / 2)], d.camera.eye));
+
+  // Build consistent tangent + side frame at every path station
+  const rings = [];
+  const leftEdge = [];
+  const rightEdge = [];
   for (let i = 0; i < n; i++) {
-    const ra = lerp(r0, r1, i / n);
-    const rb = lerp(r0, r1, (i + 1) / n);
-    if (i > 0) d.disc(path[i], ra, color);
-    d.tube(path[i], ra, path[i + 1], rb, { fill: color, caps: [false, i === n - 1], rings: [false, i === n - 1] }, pen);
+    const prev = path[Math.max(0, i - 1)];
+    const next = path[Math.min(n - 1, i + 1)];
+    const axis = normalize(sub(next, prev));
+    let u = cross(axis, view);
+    u = Math.hypot(u[0], u[1], u[2]) < 1e-4 ? normalize(cross(axis, [1, 0, 0])) : normalize(u);
+    const v = cross(axis, u);
+    const r = lerp(r0, r1, i / (n - 1));
+    const pts = [];
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      pts.push(add(path[i], add(scale(u, Math.cos(a) * r), scale(v, Math.sin(a) * r))));
+    }
+    rings.push(pts);
+    leftEdge.push(addScaled(path[i], u, -r));
+    rightEdge.push(addScaled(path[i], u, r));
   }
+
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < sides; j++) {
+      const j1 = (j + 1) % sides;
+      d.quad(rings[i][j], rings[i][j1], rings[i + 1][j1], rings[i + 1][j], color);
+    }
+  }
+  if (capStart) d.poly(rings[0], color);
+  if (capEnd) d.poly(rings[n - 1], color);
+
+  d.stroke(leftEdge, pen);
+  d.stroke(rightEdge, pen);
+  if (ringEnd) d.stroke([...rings[n - 1], rings[n - 1][0]], pen);
+}
+
+// A trouser leg: colour wrapped smoothly round the leg along a path, with its two edges and a cuff.
+function trouserLeg(d, path, r0, r1, color, o) {
+  loftLimb(d, path, r0, r1, color, o, { capStart: false, capEnd: true, ringEnd: true });
 }
 
 function drawLeg(d, fig, hip, knee, foot, bottom, o) {
@@ -377,15 +449,78 @@ function drawLeg(d, fig, hip, knee, foot, bottom, o) {
     d.stroke(limb(hip, knee, foot, 0.07), o);
     return;
   }
-  const r = clamp(fig.hipW * 0.95, 0.046, 0.07);
+  const r = clamp(fig.hipW * 0.92, 0.044, 0.066);
   if (bottom.legs === "short") {
     const cuff = mix(hip, knee, 0.5);
-    trouserLeg(d, [hip, cuff], r * 1.12, r * 1.08, bottom.color, o);
+    trouserLeg(d, [hip, cuff], r * 1.1, r * 1.05, bottom.color, o);
     d.stroke(limb(cuff, knee, foot, 0.07), o);
   } else {
     const cuff = mix(knee, foot, 0.88);
     trouserLeg(d, limb(hip, knee, cuff, 0.07), r, r * 0.72, bottom.color, o);
     d.stroke([cuff, foot], o);
+  }
+}
+
+function trimToBall(from, ballCenter, radius) {
+  const dir = sub(ballCenter, from);
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (len <= radius + 1e-4) return from;
+  return addScaled(from, dir, (len - radius) / len);
+}
+
+function drawArm(d, fig, shoulder, elbow, hand, body, o) {
+  const sleeves = body && body.sleeves;
+  const wrist = trimToBall(elbow, hand, fig.hand * 0.92);
+  if (!sleeves || sleeves === "none") {
+    d.stroke(limb(shoulder, elbow, wrist, 0.06), o);
+    return;
+  }
+  // Sleek sleeve tube flowing smoothly from the shoulder without a harsh shoulder-circle seam
+  const r = clamp(fig.hand * 0.72, 0.026, 0.038);
+  const color = body.sleeveColor || body.color;
+  const start = mix(shoulder, elbow, 0.04);
+  if (sleeves === "short") {
+    const cuff = mix(shoulder, elbow, 0.52);
+    loftLimb(d, [start, cuff], r * 1.0, r * 0.88, color, o, { capStart: true, capEnd: true, ringEnd: true });
+    d.stroke(limb(cuff, elbow, wrist, 0.06), o);
+  } else {
+    const cuff = mix(elbow, wrist, 0.84);
+    loftLimb(d, limb(start, elbow, cuff, 0.06), r * 1.0, r * 0.76, color, o, { capStart: true, capEnd: true, ringEnd: true });
+    d.stroke([cuff, wrist], o);
+  }
+}
+
+function drawFoot(d, fig, ankle, toe, shoes, o) {
+  if (!shoes || !shoes.style || shoes.style === "none") {
+    d.stroke([ankle, toe], o);
+    return;
+  }
+  const color = shoes.color || d.look.ink;
+  const dx = toe[0] - ankle[0];
+  const dz = toe[2] - ankle[2];
+  const len = Math.hypot(dx, dz) || fig.foot;
+  const yaw = Math.atan2(dx, dz);
+  const dir = [dx / len, 0, dz / len];
+  const pen = { ...o, width: o.width * 0.68 };
+  // Stand every shoe cleanly ON TOP OF the ground plane (y = ankle[1] + 0.008) so it never sinks underground!
+  const groundY = ankle[1] + 0.008;
+  const shoeLen = Math.max(fig.foot * 1.15, len * 1.1);
+  const mid = [
+    ankle[0] + dir[0] * (shoeLen * 0.42),
+    groundY,
+    ankle[2] + dir[2] * (shoeLen * 0.42),
+  ];
+
+  if (shoes.style === "boots") {
+    // Flat-bottomed boot sole + cuff shaft wide enough to wrap cleanly over trouser hems
+    d.box({ at: mid, size: [0.086, 0.056, shoeLen], yaw, fill: color }, pen);
+    d.box({ at: [ankle[0], groundY + 0.052, ankle[2]], size: [0.092, 0.095, 0.092], yaw, fill: color }, pen);
+  } else if (shoes.style === "loafers") {
+    d.box({ at: mid, size: [0.07, 0.044, shoeLen], yaw, fill: color }, pen);
+  } else {
+    // Sneakers: crisp white sole resting on floor + colour-block upper
+    d.box({ at: mid, size: [0.078, 0.018, shoeLen * 1.03], yaw, fill: d.look.paper }, { ...pen, width: pen.width * 0.75 });
+    d.box({ at: [mid[0], groundY + 0.018, mid[2]], size: [0.074, 0.04, shoeLen * 0.96], yaw, fill: color }, pen);
   }
 }
 
@@ -398,10 +533,11 @@ export function drawFigure(d, fig, joints, style = {}) {
   const bottom = style.body && style.body.bottom;
   drawLeg(d, fig, joints.hipL, joints.kneeL, joints.footL, bottom, o);
   drawLeg(d, fig, joints.hipR, joints.kneeR, joints.footR, bottom, o);
-  d.stroke(limb(joints.shoulderL, joints.elbowL, joints.handL, 0.06), o);
-  d.stroke(limb(joints.shoulderR, joints.elbowR, joints.handR, 0.06), o);
-  d.stroke([joints.footL, joints.toeL], o);
-  d.stroke([joints.footR, joints.toeR], o);
+  drawArm(d, fig, joints.shoulderL, joints.elbowL, joints.handL, style.body, o);
+  drawArm(d, fig, joints.shoulderR, joints.elbowR, joints.handR, style.body, o);
+  const shoes = style.body && style.body.shoes;
+  drawFoot(d, fig, joints.footL, joints.toeL, shoes, o);
+  drawFoot(d, fig, joints.footR, joints.toeR, shoes, o);
   for (const hand of [joints.handL, joints.handR]) d.ball(hand, fig.hand, {}, { ...o, width: o.width * 0.7 });
   const head = drawHead(d, fig, joints, style.hair, o);
   drawFace(d, fig, joints, o);

@@ -4,9 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "render": "node scripts/render.mjs",
     "show:render": "node scripts/show-render.mjs",
-    "storyboard": "node scripts/storyboard.mjs",
     "check": "node scripts/check.mjs",
     "test": "node scripts/check.mjs && node --test",
     "verify": "node scripts/check.mjs && node --test && node scripts/verify.mjs"

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>纸片居民 &amp; 捏人实验室 / Characters — fun.dev</title>
+    <meta name="description" content="360° interactive 3D Character Lab and citizen roster for Paper Town on fun.dev." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/characters.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <a class="wordmark" href="/">fun.dev</a>
+          <span class="page-title" data-i18n="pageTitle">纸片居民 &amp; 捏人实验室</span>
+        </div>
+        <nav class="nav-actions" aria-label="Character lab navigation">
+          <a class="btn" href="/" data-i18n="navHome">首页</a>
+          <a class="btn" href="/assets" data-i18n="navAssets">3D 资产库</a>
+          <a class="btn active" href="/world" data-i18n="navWorld">进入小镇 →</a>
+          <button id="lang-btn" class="btn" type="button">EN</button>
+        </nav>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar" aria-label="Citizen presets">
+          <div id="filters" class="filters" role="group" aria-label="Role groups"></div>
+          <div id="preset-list" class="preset-list" role="listbox" aria-label="Citizens"></div>
+        </aside>
+
+        <main class="stage-wrap">
+          <canvas id="char-canvas" aria-label="360 degree 3D character turntable"></canvas>
+
+          <div class="stage-tools">
+            <button id="spin-btn" class="btn active" type="button" data-i18n="spinOn">自动旋转：开</button>
+            <button id="reset-btn" class="btn" type="button" data-i18n="resetView">重置视角</button>
+          </div>
+
+          <div class="stage-info">
+            <div class="info-card">
+              <h1 id="char-title">纸片居民</h1>
+            </div>
+            <div id="metrics" class="metrics">Loading…</div>
+          </div>
+        </main>
+
+        <aside id="char-lab" class="char-lab" aria-label="Character Lab">
+          <div class="lab-head">
+            <div class="lab-head-row">
+              <span class="lab-badge" data-i18n="labTitle">参数调校</span>
+              <span id="lab-toast" class="lab-toast" aria-live="polite"></span>
+            </div>
+            <div class="lab-actions">
+              <button id="lab-rand-all" class="btn lab-btn" type="button" data-i18n="randAll">🎲 随机</button>
+              <button id="lab-rand-look" class="btn lab-btn" type="button" data-i18n="randLook">🎭 同职业换脸</button>
+              <button id="lab-copy-url" class="btn lab-btn" type="button" data-i18n="copyUrl">🔗 分享链接</button>
+              <button id="lab-copy-json" class="btn lab-btn" type="button" data-i18n="copyJson">📋 复制配方</button>
+            </div>
+            <div id="lab-poses" class="lab-poses" role="group" aria-label="Preview pose"></div>
+          </div>
+
+          <div id="lab-body" class="lab-body"></div>
+
+          <div class="lab-foot">
+            <button id="lab-send-world" class="btn active lab-send-btn" type="button" data-i18n="sendToTown">✨ 放入小镇</button>
+            <div id="lab-saved" class="lab-saved"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script type="module" src="/world/characters-app.js"></script>
+  </body>
+</html>

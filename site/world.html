@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>World — fun.dev</title>
+    <meta name="description" content="Explore fun.dev in first person — a minimalist 3D open world built with clean ink lines, flat colour blocks, and living stick-figure citizens." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/world/world.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Paper Town 3D open world"></canvas>
+
+    <div class="hud">
+      <header class="topbar">
+        <div class="brand-group">
+          <a class="wordmark" href="/">fun.dev</a>
+          <div id="zone-badge" class="zone-badge" aria-live="polite">你的小屋</div>
+        </div>
+        <div class="controls-bar">
+          <a id="assets-link" class="btn solid nav-link" href="/assets">资产库</a>
+          <button id="lang-btn" class="btn solid" type="button">EN</button>
+          <button id="help-btn" class="btn solid" type="button" aria-label="Controls and info">?</button>
+        </div>
+      </header>
+
+      <div id="reticle" class="reticle" aria-hidden="true"></div>
+
+      <button id="prompt" class="prompt" type="button" hidden>
+        <span class="prompt-key">E</span>
+        <span id="prompt-text">交互</span>
+      </button>
+
+      <section id="dialogue" class="dialogue" role="dialog" aria-live="polite" hidden>
+        <div class="dialogue-head">
+          <span id="dialogue-speaker" class="dialogue-speaker"></span>
+          <span id="dialogue-step" class="dialogue-step"></span>
+        </div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <div class="dialogue-actions">
+          <button id="dialogue-next" class="btn primary" type="button">继续</button>
+        </div>
+      </section>
+
+      <div id="hint-strip" class="hint-strip"></div>
+    </div>
+
+    <div id="touch-controls" class="touch-controls" aria-hidden="false">
+      <div id="joystick" class="joystick" aria-label="Movement joystick">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+      <div class="touch-actions">
+        <button id="touch-act" class="touch-btn" type="button">交互</button>
+        <button id="touch-jump" class="touch-btn secondary" type="button">跳跃</button>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <div class="card">
+        <h1 id="card-title">fun.dev</h1>
+        <p id="card-subtitle"></p>
+        <div id="keys-grid" class="keys-grid"></div>
+        <div class="card-footer">
+          <span id="backend-status" class="status-note">Loading…</span>
+          <button id="enter-btn" class="btn primary" type="button">进入世界</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/world/app.js"></script>
+  </body>
+</html>

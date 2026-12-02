@@ -348,7 +348,14 @@ export function drawJoints(d, fig, character, body, joints, options = {}) {
   if (shade) {
     d.look = { ...look, ink: shade, paper: shade };
     hair = hair && { ...hair, color: shade };
-    body = body && { ...body, color: shade, tie: null, bottom: body.bottom && { ...body.bottom, color: shade } };
+    body = body && {
+      ...body,
+      color: shade,
+      sleeveColor: shade,
+      tie: null,
+      bottom: body.bottom && { ...body.bottom, color: shade },
+      shoes: body.shoes && { ...body.shoes, color: shade },
+    };
     joints = { ...joints, face: { hide: true } };
   }
   const head = drawFigure(d, fig, joints, { hair, body });

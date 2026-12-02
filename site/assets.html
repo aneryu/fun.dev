@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3D 资产库 / 3D Assets — fun.dev</title>
+    <meta name="description" content="360° interactive 3D asset turntable for Paper Town's architectural props and vehicles on fun.dev." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <a class="wordmark" href="/">fun.dev</a>
+          <span class="page-title" data-i18n="pageTitle">3D 资产库</span>
+        </div>
+        <nav class="nav-actions" aria-label="Asset inspector navigation">
+          <a class="btn" href="/" data-i18n="navHome">首页</a>
+          <a class="btn" href="/characters" data-i18n="navCharacters">纸片居民</a>
+          <a class="btn active" href="/world" data-i18n="navWorld">进入小镇 →</a>
+          <button id="lang-btn" class="btn" type="button">EN</button>
+        </nav>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar" aria-label="Asset catalog">
+          <div id="filters" class="filters" role="group" aria-label="Asset categories"></div>
+          <div id="asset-list" class="asset-list" role="listbox" aria-label="3D assets"></div>
+        </aside>
+
+        <main class="stage-wrap">
+          <canvas id="asset-canvas" aria-label="360 degree 3D asset turntable"></canvas>
+
+          <div class="stage-tools">
+            <button id="spin-btn" class="btn active" type="button" data-i18n="spinOn">自动旋转：开</button>
+            <button id="reset-btn" class="btn" type="button" data-i18n="resetView">重置视角</button>
+          </div>
+
+          <div class="stage-info">
+            <div class="info-card">
+              <h1 id="asset-title">7 路小黄巴</h1>
+              <p id="asset-desc"></p>
+            </div>
+            <div id="metrics" class="metrics">Loading…</div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script type="module" src="/world/assets-app.js"></script>
+  </body>
+</html>

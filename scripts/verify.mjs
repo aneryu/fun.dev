@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStaticServer } from "./dev.mjs";
 import { connectCDP, evaluate, startHeadlessChrome, waitForCondition } from "./cdp.mjs";
-import { VIDEOS } from "../site/videos/index.js";
 
 const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const outDir = resolve(root, "test-results");
@@ -28,6 +27,7 @@ const baseUrl = `http://127.0.0.1:${port}`;
 
 let chromeProc = null;
 let cdpWs = null;
+const errors = [];
 
 try {
   await mkdir(outDir, { recursive: true });
@@ -42,7 +42,6 @@ try {
   await cdp.send("Page.enable", {}, sessionId);
   await cdp.send("Runtime.enable", {}, sessionId);
 
-  const errors = [];
   cdp.on("Runtime.exceptionThrown", (params) => {
     const desc = params.exceptionDetails?.exception?.description || params.exceptionDetails?.text || "Runtime exception";
     errors.push(`Exception: ${desc}`);
@@ -54,133 +53,118 @@ try {
     }
   });
 
-  // 1. Homepage desktop & mobile
+  // 1. Live 3D Cover Homepage / (desktop & mobile)
   await setViewport(cdp, sessionId, 1280, 800);
   await cdp.send("Page.navigate", { url: `${baseUrl}/` }, sessionId);
-  await waitForCondition(cdp, sessionId, `document.readyState === "complete" && !!document.querySelector(".poster-svg")`);
-  const homeDesktop = await evaluate(
+  await waitForCondition(cdp, sessionId, `Boolean(window.__HOME__ && window.__HOME__.backend)`, 15000);
+  await new Promise((r) => setTimeout(r, 350));
+  const homeDesk = await evaluate(
     cdp,
     sessionId,
     `({
+      backend: window.__HOME__.backend,
       overflow: document.documentElement.scrollWidth > window.innerWidth,
-      hasStudioLink: !!document.querySelector('a[href^="/studio"]'),
-      hasDuckSvg: !!document.querySelector('.poster-svg'),
+      hasWorldLink: !!document.querySelector('a[href="/world"]'),
+      hasAssetsLink: !!document.querySelector('a[href="/assets"]'),
     })`
   );
-  if (homeDesktop.overflow) throw new Error("Homepage desktop has horizontal overflow.");
-  // /studio is hidden for now: the page still works but the homepage must not link to it.
-  if (homeDesktop.hasStudioLink || !homeDesktop.hasDuckSvg) {
-    throw new Error(`Homepage has unexpected elements: ${JSON.stringify(homeDesktop)}`);
+  if (homeDesk.overflow || !homeDesk.hasWorldLink || !homeDesk.hasAssetsLink) {
+    throw new Error(`Homepage desktop check failed: ${JSON.stringify(homeDesk)}`);
   }
   await saveScreenshot(cdp, sessionId, "home-desktop.png");
 
   await setViewport(cdp, sessionId, 375, 812);
-  const homeMobileOverflow = await evaluate(
-    cdp,
-    sessionId,
-    `document.documentElement.scrollWidth > window.innerWidth`
-  );
+  const homeMobileOverflow = await evaluate(cdp, sessionId, `document.documentElement.scrollWidth > window.innerWidth`);
   if (homeMobileOverflow) throw new Error("Homepage mobile (375px) has horizontal overflow.");
   await saveScreenshot(cdp, sessionId, "home-mobile.png");
 
-  // 2. Studio desktop — verify every starter video renders non-blank animated frames
+  // 2. 3D Open World /world (desktop & mobile)
   await setViewport(cdp, sessionId, 1280, 800);
-  await cdp.send("Page.navigate", { url: `${baseUrl}/studio?paused=1` }, sessionId);
-  const readyState = await waitForCondition(
+  await cdp.send("Page.navigate", { url: `${baseUrl}/world` }, sessionId);
+  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend)`, 15000);
+  await new Promise((r) => setTimeout(r, 350));
+
+  const worldDesk = await evaluate(
     cdp,
     sessionId,
-    `document.body && document.body.dataset.studioReady ? document.body.dataset.studioReady : ""`,
-    30000
+    `({
+      backend: window.__WORLD__.backend,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    })`
   );
-  if (readyState !== "true") {
-    throw new Error(`Studio WebGPU did not become ready (state=${readyState}). Errors: ${errors.join(" | ")}`);
-  }
-
-  for (const video of VIDEOS) {
-    await evaluate(cdp, sessionId, `window.__funVideoStudio.selectVideoById(${JSON.stringify(video.id)})`);
-    const statsA = await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(15)`);
-    const statsB = await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(120)`);
-    if (statsA.contrast < 30 || statsB.contrast < 30) {
-      throw new Error(`Video "${video.id}" rendered low-contrast/blank frame: ${JSON.stringify({ statsA, statsB })}`);
-    }
-    const delta =
-      Math.abs(statsA.meanR - statsB.meanR) +
-      Math.abs(statsA.meanG - statsB.meanG) +
-      Math.abs(statsA.meanB - statsB.meanB);
-    if (delta < 0.05) {
-      throw new Error(`Video "${video.id}" appears static between frames: ${JSON.stringify({ statsA, statsB })}`);
-    }
-    await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(15)`);
-    await saveScreenshot(cdp, sessionId, `studio-${video.id}.png`);
-    console.log(
-      `Verified video "${video.id}" (${statsA.width}x${statsA.height}): contrast=${statsA.contrast.toFixed(1)}, motionDelta=${delta.toFixed(2)}`
-    );
-  }
-
-  const studioDesktopOverflow = await evaluate(
+  if (worldDesk.overflow) throw new Error("/world desktop has horizontal overflow.");
+  await evaluate(
     cdp,
     sessionId,
-    `document.documentElement.scrollWidth > window.innerWidth`
+    `(() => {
+      window.__WORLD__.enter();
+      const p = window.__WORLD__.player;
+      p.x = -2.2; p.y = 0; p.z = -1.2; p.yaw = 0.65; p.pitch = -0.05;
+    })()`
   );
-  if (studioDesktopOverflow) throw new Error("Studio desktop has horizontal overflow.");
+  await new Promise((r) => setTimeout(r, 350));
+  await saveScreenshot(cdp, sessionId, "world-street-desktop.png");
 
-  // 3. Studio mobile (375px)
   await setViewport(cdp, sessionId, 375, 812);
-  const studioMobileOverflow = await evaluate(
-    cdp,
-    sessionId,
-    `document.documentElement.scrollWidth > window.innerWidth`
-  );
-  if (studioMobileOverflow) throw new Error("Studio mobile (375px) has horizontal overflow.");
-  await saveScreenshot(cdp, sessionId, "studio-mobile.png");
+  await new Promise((r) => setTimeout(r, 250));
+  const worldMobileOverflow = await evaluate(cdp, sessionId, `document.documentElement.scrollWidth > window.innerWidth`);
+  if (worldMobileOverflow) throw new Error("/world mobile (375px) has horizontal overflow.");
 
-  // 4. Android Chrome WebGL2 fallback path (Pixel 412x915 viewport + Android UA emulation)
-  await setViewport(cdp, sessionId, 412, 915);
-  await cdp.send(
-    "Emulation.setUserAgentOverride",
-    { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" },
-    sessionId
-  );
-  await cdp.send("Page.navigate", { url: `${baseUrl}/studio?paused=1&backend=webgl2` }, sessionId);
-  const glReady = await waitForCondition(
+  // 3. 360° 3D Asset Inspector /assets (props & architecture, desktop & mobile)
+  await setViewport(cdp, sessionId, 1280, 800);
+  await cdp.send("Page.navigate", { url: `${baseUrl}/assets` }, sessionId);
+  await waitForCondition(cdp, sessionId, `Boolean(window.__ASSETS__ && window.__ASSETS__.backend && window.__ASSETS__.count >= 12)`, 15000);
+  await new Promise((r) => setTimeout(r, 350));
+  const assetsDesk = await evaluate(
     cdp,
     sessionId,
-    `document.body && document.body.dataset.studioReady ? document.body.dataset.studioReady : ""`,
-    30000
+    `({
+      backend: window.__ASSETS__.backend,
+      count: window.__ASSETS__.count,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    })`
   );
-  if (glReady !== "true") {
-    throw new Error(`Android WebGL2 fallback did not become ready (state=${glReady}). Errors: ${errors.join(" | ")}`);
-  }
-  const glBackend = await evaluate(cdp, sessionId, `document.body.dataset.studioBackend`);
-  if (glBackend !== "webgl2") {
-    throw new Error(`Expected webgl2 backend, got: ${glBackend}`);
-  }
-  const glStatsA = await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(15)`);
-  const glStatsB = await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(120)`);
-  if (glStatsA.contrast < 30 || glStatsB.contrast < 30) {
-    throw new Error(`WebGL2 fallback rendered low-contrast frame: ${JSON.stringify({ glStatsA, glStatsB })}`);
-  }
-  await evaluate(cdp, sessionId, `window.__funVideoStudio.sampleFrameStats(15)`);
-  const androidOverflow = await evaluate(
+  if (assetsDesk.overflow) throw new Error("/assets desktop has horizontal overflow.");
+  await saveScreenshot(cdp, sessionId, "assets-desktop.png");
+
+  await setViewport(cdp, sessionId, 375, 812);
+  await new Promise((r) => setTimeout(r, 250));
+  const assetsMobileOverflow = await evaluate(cdp, sessionId, `document.documentElement.scrollWidth > window.innerWidth`);
+  if (assetsMobileOverflow) throw new Error("/assets mobile (375px) has horizontal overflow.");
+  await saveScreenshot(cdp, sessionId, "assets-mobile.png");
+
+  // 4. Dedicated Character Lab & Citizens /characters (desktop & mobile)
+  await setViewport(cdp, sessionId, 1280, 800);
+  await cdp.send("Page.navigate", { url: `${baseUrl}/characters` }, sessionId);
+  await waitForCondition(cdp, sessionId, `Boolean(window.__CHARACTERS__ && window.__CHARACTERS__.backend && window.__CHARACTERS__.count >= 12)`, 15000);
+  await new Promise((r) => setTimeout(r, 350));
+  const charsDesk = await evaluate(
     cdp,
     sessionId,
-    `document.documentElement.scrollWidth > window.innerWidth`
+    `({
+      backend: window.__CHARACTERS__.backend,
+      count: window.__CHARACTERS__.count,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    })`
   );
-  if (androidOverflow) throw new Error("Android Chrome (412px) layout has horizontal overflow.");
-  await saveScreenshot(cdp, sessionId, "studio-android-webgl2.png");
-  console.log(`Verified Android Chrome WebGL2 fallback (${glStatsA.width}x${glStatsA.height}): contrast=${glStatsA.contrast.toFixed(1)}`);
+  if (charsDesk.overflow) throw new Error("/characters desktop has horizontal overflow.");
+  await saveScreenshot(cdp, sessionId, "characters-desktop.png");
+
+  await setViewport(cdp, sessionId, 375, 812);
+  await new Promise((r) => setTimeout(r, 250));
+  const charsMobileOverflow = await evaluate(cdp, sessionId, `document.documentElement.scrollWidth > window.innerWidth`);
+  if (charsMobileOverflow) throw new Error("/characters mobile (375px) has horizontal overflow.");
+  await saveScreenshot(cdp, sessionId, "characters-mobile.png");
 
   if (errors.length > 0) {
-    throw new Error(`Browser errors detected during verification:\n${errors.join("\n")}`);
+    throw new Error(`Browser errors detected: ${errors.join(" | ")}`);
   }
-
-  console.log("Headless browser verification passed! Screenshots written to test-results/.");
+  console.log(`Verified /, /world (${worldDesk.backend}), /assets (${assetsDesk.backend}, ${assetsDesk.count} props), and /characters (${charsDesk.backend}, ${charsDesk.count} citizens) on desktop & mobile with 0 console errors.`);
+} catch (err) {
+  if (errors.length > 0) console.error("Captured browser errors:", errors.join(" | "));
+  throw err;
 } finally {
-  try {
-    if (cdpWs && cdpWs.readyState === WebSocket.OPEN) cdpWs.close();
-  } catch {}
-  try {
-    if (chromeProc) chromeProc.kill("SIGKILL");
-  } catch {}
+  if (cdpWs) cdpWs.close();
+  if (chromeProc) chromeProc.kill("SIGTERM");
   server.close();
 }
