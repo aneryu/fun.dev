@@ -106,7 +106,7 @@ export function createJoltPhysics(Jolt) {
       createBody(boxShape([(f.x1 - f.x0) / 2, thick, (f.z1 - f.z0) / 2]), [(f.x0 + f.x1) / 2, y - thick, (f.z0 + f.z1) / 2], null, Jolt.EMotionType_Static, LAYER_STATIC);
     },
 
-    addDynamicBox(id, center, size, mass = 20, vel = null) {
+    addDynamicBox(id, center, size, mass = 20, vel = null, gravityFactor = 1) {
       const half = size.map((v) => Math.max(0.02, v / 2));
       const bodyId = createBody(boxShape(half), center, null, Jolt.EMotionType_Dynamic, LAYER_MOVING, (cs) => {
         cs.mOverrideMassProperties = Jolt.EOverrideMassProperties_CalculateInertia;
@@ -119,6 +119,7 @@ export function createJoltPhysics(Jolt) {
           tmpV.Set(vel[0], vel[1], vel[2]);
           cs.mLinearVelocity = tmpV;
         }
+        cs.mGravityFactor = gravityFactor;
       });
       dynamics.push({ id, bodyId });
     },
@@ -129,6 +130,13 @@ export function createJoltPhysics(Jolt) {
       bodies.RemoveBody(dynamics[i].bodyId);
       bodies.DestroyBody(dynamics[i].bodyId);
       dynamics.splice(i, 1);
+    },
+
+    bodyVelocity(id) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return null;
+      const v = bodies.GetLinearVelocity(b.bodyId);
+      return [v.GetX(), v.GetY(), v.GetZ()];
     },
 
     bodyPosition(id) {

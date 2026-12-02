@@ -18,6 +18,7 @@ import { drawCrate } from "./props.js";
 import { NPC_BY_ID, drawAgents, drawNpcs, npcColliders, npcInteractables } from "./npcs.js";
 import { createHud } from "./hud.js";
 import { TOPICS } from "./sim/lines.js";
+import { REACH, TALK_REACH } from "./sim/town.js";
 import { drawItem, itemName, yawOfQuat } from "./items-view.js";
 import { houseAt } from "./houses.js";
 
@@ -44,6 +45,19 @@ const UI_COPY = {
     shoutBtn: "喊",
     switchLight: "开关灯",
     push: "推他一下",
+    fail: {
+      tooFar: "够不着，再走近一点",
+      notFacing: "要面朝它才能动手",
+      blocked: "隔着东西，够不着",
+      handsFull: "手里还拿着东西（Q 放下，或 1–3 放进口袋）",
+      emptyHands: "手里没东西",
+      tooBig: "太大了，放不进口袋",
+      notAtCounter: "到柜台前（东边）再买",
+      nobodyAtCounter: "米洛不在柜台",
+      asleep: "他睡着了",
+      gone: "人已经走了",
+      notFree: "那东西在别人手里",
+    },
     next: "继续",
     close: "关闭",
     help: "?",
@@ -74,6 +88,19 @@ const UI_COPY = {
     shoutBtn: "Shout",
     switchLight: "Light switch",
     push: "Give them a shove",
+    fail: {
+      tooFar: "Out of reach — get closer",
+      notFacing: "Face it first",
+      blocked: "Something's in the way",
+      handsFull: "Your hands are full (Q to drop, 1–3 to pocket)",
+      emptyHands: "Nothing in your hands",
+      tooBig: "Too big for a pocket",
+      notAtCounter: "Buy at the counter (east side)",
+      nobodyAtCounter: "Milo isn't at the counter",
+      asleep: "They're asleep",
+      gone: "They've gone",
+      notFree: "Someone else has it",
+    },
     next: "Next",
     close: "Close",
     help: "?",
@@ -309,6 +336,7 @@ export async function bootWorld() {
       activeDialogue = null;
       dialogueEl.hidden = true;
       dialogueOptionsEl.textContent = "";
+      act({ verb: "endTalk" });
       return;
     }
     if (activeDialogue.index < activeDialogue.lines.length - 1) {
@@ -327,7 +355,7 @@ export async function bootWorld() {
     }
     if (!focusedItem) return;
     if (focusedItem.kind === "agent") {
-      activeDialogue = { sim: true, agentId: focusedItem.npcId, text: null };
+      activeDialogue = { sim: true, agentId: focusedItem.npcId, text: null, opened: false };
       act({ verb: "talk", target: focusedItem.npcId });
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       renderDialogue();
@@ -680,6 +708,7 @@ export async function bootWorld() {
     coinEl: document.getElementById("coin-badge"),
     handLabelEl: document.getElementById("hand-label"),
     pocketsEl: document.getElementById("pockets"),
+    toastEl: document.getElementById("toast"),
     onPocket: (slot) => act({ verb: "stow", slot }),
   });
 
@@ -746,14 +775,22 @@ export async function bootWorld() {
       state.beretOnBus = lifeView.items.some((i) => i.id === "beret" && i.holder === "busRoof");
       const events = simClient.drainEvents();
       if (events.length) {
-        hud.push(events, lang, performance.now());
-        if (activeDialogue?.sim) {
-          for (const e of events) {
-            if (e.type === "bubble" && e.agent === activeDialogue.agentId) activeDialogue.text = { zh: e.zh, en: e.en };
-          }
-          renderDialogue();
+        const talkingTo = activeDialogue?.sim ? activeDialogue.agentId : null;
+        // What the person you're talking to says goes in the dialogue, not a bubble too.
+        hud.push(events.filter((e) => !(e.type === "bubble" && e.agent === talkingTo)), lang, performance.now());
+        for (const e of events) {
+          if (e.type === "fail") hud.toast((UI_COPY[lang] || UI_COPY.zh).fail[e.reason] || e.reason);
+          if (talkingTo && e.agent === talkingTo && (e.type === "reply" || e.type === "bubble")) activeDialogue.text = { zh: e.zh, en: e.en };
         }
+        if (talkingTo) renderDialogue();
       }
+      // Walked away (or they did): the conversation is over.
+      if (activeDialogue?.sim && activeDialogue.opened && lifeView.player.talkingTo !== activeDialogue.agentId) {
+        activeDialogue = null;
+        dialogueEl.hidden = true;
+        dialogueOptionsEl.textContent = "";
+      }
+      if (activeDialogue?.sim && lifeView.player.talkingTo === activeDialogue.agentId) activeDialogue.opened = true;
     }
 
     const { colliders, floors, interactables } = collectWorldGeometry(state, worldTime);
@@ -765,11 +802,12 @@ export async function bootWorld() {
         if (a.mode === "hidden") continue;
         const npc = NPC_BY_ID.get(a.id);
         const name = npc?.character?.name?.[lang] || npc?.character?.name?.zh || a.id;
-        allInteractables.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, pos: [a.x, a.y + (a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.1, label: { zh: c.talkTo(name), en: c.talkTo(name) } });
+        if (Math.hypot(a.x - player.x, a.z - player.z) > TALK_REACH) continue;
+        allInteractables.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, pos: [a.x, a.y + (a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.0, label: { zh: c.talkTo(name), en: c.talkTo(name) } });
       }
       for (const it of lifeView.items) {
         const b = !it.holder && snap.bodyMap.get(it.id);
-        if (b) {
+        if (b && Math.hypot(b[0] - player.x, b[2] - player.z) <= REACH) {
           const n = itemName(it.kind, lang);
           allInteractables.push({ id: `item-${it.id}`, kind: "item", itemId: it.id, pos: [b[0], b[1], b[2]], radius: 2.5, label: { zh: c.pickUp(n), en: c.pickUp(n) } });
         } else if (it.holder === "board") {

@@ -7,7 +7,7 @@
 
 import { collectWorldGeometry } from "../zones/index.js";
 import { buildNav } from "./nav.js";
-import { createLife } from "./life.js";
+import { createLife } from "./life/index.js";
 import { DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
 import { mulberry32 } from "./rng.js";
 

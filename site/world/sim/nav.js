@@ -11,6 +11,8 @@ const AGENT_R = 0.22;
 
 export function buildNav(colliders, floors) {
   const blocked = new Uint8Array(NX * NZ);
+  // Occluders: tall solid things (walls, the terrace block) that stop sight and muffle sound.
+  const wall = new Uint8Array(NX * NZ);
   const height = new Float32Array(NX * NZ);
   const floorAt = (x, z) => {
     let best = 0;
@@ -29,6 +31,15 @@ export function buildNav(colliders, floors) {
       height[iz * NX + ix] = fy;
       for (const c of colliders) {
         if (c.id) continue;
+        // Tall (head-high) and long (not a lamp post): walls, the terrace block, the board.
+        const long = Math.max(c.x1 - c.x0, c.z1 - c.z0) >= 1.0;
+        if (long && (c.yMax ?? 10) > 2.05 && (c.yMin ?? 0) <= 1.2 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) {
+          wall[iz * NX + ix] = 1;
+          break;
+        }
+      }
+      for (const c of colliders) {
+        if (c.id) continue;
         const yMin = c.yMin ?? 0;
         const yMax = c.yMax ?? 10;
         // Obstacles that stand between this cell's floor and head height.
@@ -40,7 +51,27 @@ export function buildNav(colliders, floors) {
       }
     }
   }
-  return { blocked, height };
+  return { blocked, height, wall };
+}
+
+// How many walls a straight line crosses (entering a wall cell counts once per wall).
+export function wallsBetween(nav, ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (NAV_CELL * 0.4));
+  let walls = 0;
+  let inWall = false;
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const [ix, iz] = cellOf(ax + (bx - ax) * t, az + (bz - az) * t);
+    const w = inside(ix, iz) && nav.wall[iz * NX + ix] === 1;
+    if (w && !inWall) walls++;
+    inWall = w;
+  }
+  return walls;
+}
+
+export function isBlocked(nav, x, z) {
+  const [ix, iz] = cellOf(x, z);
+  return !inside(ix, iz) || nav.blocked[iz * NX + ix] === 1;
 }
 
 const cellOf = (x, z) => [Math.floor((x - X0) / NAV_CELL), Math.floor((z - Z0) / NAV_CELL)];
@@ -70,7 +101,7 @@ function nearestFree(nav, ix, iz) {
 // Height steps between neighbouring cells must be walkable (ramp yes, deck edge no).
 const stepOk = (nav, a, b) => Math.abs(nav.height[a] - nav.height[b]) < 0.45;
 
-function lineClear(nav, a, b) {
+function lineClear(nav, a, b, avoid = null) {
   const [ax, az] = a;
   const [bx, bz] = b;
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (NAV_CELL * 0.5));
@@ -81,14 +112,21 @@ function lineClear(nav, a, b) {
     if (!inside(ix, iz)) return false;
     const k = iz * NX + ix;
     if (nav.blocked[k]) return false;
+    if (avoid && avoid.some((o) => Math.hypot(ax + (bx - ax) * t - o.x, az + (bz - az) * t - o.z) < o.r)) return false;
     if (prev !== null && prev !== k && !stepOk(nav, prev, k)) return false;
     prev = k;
   }
   return true;
 }
 
-// Returns [[x, z], ...] from start to goal (inclusive), or null.
-export function findPath(nav, from, to) {
+// Returns [[x, z], ...] from start to goal (inclusive), or null. `avoid`: temporary round
+// obstacles ([{ x, z, r }]) such as a person standing in the way.
+export function findPath(nav, from, to, avoid = null) {
+  const avoided = (k) => {
+    if (!avoid) return false;
+    const [cx, cz] = centre(k % NX, Math.floor(k / NX));
+    return avoid.some((o) => Math.hypot(cx - o.x, cz - o.z) < o.r);
+  };
   const s = nearestFree(nav, ...cellOf(from[0], from[1]));
   const g = nearestFree(nav, ...cellOf(to[0], to[1]));
   if (!s || !g) return null;
@@ -149,7 +187,7 @@ export function findPath(nav, from, to) {
         const jz = kz + dz;
         if (!inside(jx, jz)) continue;
         const j = jz * NX + jx;
-        if (nav.blocked[j] || closed[j] || !stepOk(nav, k, j)) continue;
+        if (nav.blocked[j] || closed[j] || !stepOk(nav, k, j) || avoided(j)) continue;
         if (dx && dz && (nav.blocked[kz * NX + jx] || nav.blocked[jz * NX + kx])) continue;
         const cost = gScore[k] + (dx && dz ? 1.414 : 1) * NAV_CELL;
         if (cost < gScore[j]) {
@@ -173,7 +211,7 @@ export function findPath(nav, from, to) {
   let i = 0;
   while (i < cells.length - 1) {
     let j = cells.length - 1;
-    while (j > i + 1 && !lineClear(nav, out[out.length - 1], cells[j])) j--;
+    while (j > i + 1 && !lineClear(nav, out[out.length - 1], cells[j], avoid)) j--;
     out.push(cells[j]);
     i = j;
   }

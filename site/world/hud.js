@@ -5,10 +5,10 @@ import { itemName } from "./items-view.js";
 import { NPC_BY_ID } from "./npcs.js";
 
 const BUBBLE_MS = 5200;
-const BUBBLE_RANGE = 12; // m
+const BUBBLE_RANGE = 16; // m: beyond hearing you still see "…"
 const EMOTE_RANGE = 28;
 
-export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, onPocket }) {
+export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, onPocket }) {
   const bubbles = new Map(); // agentId -> { el, text, until }
   const emotes = new Map(); // agentId -> el
   let lastCoins = null;
@@ -36,15 +36,28 @@ export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, onPocket 
     return b;
   }
 
+  let toastTimer = 0;
   return {
+    // A short line at the bottom when an action can't be done (and why).
+    toast(text) {
+      if (!toastEl) return;
+      toastEl.textContent = text;
+      toastEl.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.hidden = true;
+      }, 1800);
+    },
+
     // events: from snapshots (bubble / reply / emote ...)
     push(events, lang, now) {
       for (const e of events) {
         if (e.type !== "bubble") continue;
         const b = bubbleEl(e.agent);
-        b.text = e[lang] || e.zh;
-        b.zh = e.zh;
-        b.en = e.en;
+        // You can see someone talking further away than you can make out the words.
+        b.zh = e.audible === false ? "……" : e.zh;
+        b.en = e.audible === false ? "…" : e.en;
+        b.text = lang === "en" ? b.en : b.zh;
         b.until = now + BUBBLE_MS;
         b.el.textContent = b.text;
       }

@@ -145,8 +145,8 @@ export function sitPose(fig, char, x, y, z, yaw, t) {
 const SUNNY_PATH = makePath([
   [4.2, -7.5],
   [8.5, -12.4],
-  [14.2, -12.4],
-  [14.0, -5.5],
+  [13.4, -12.4],
+  [13.2, -5.5],
   [8.0, -5.2],
   [4.2, -7.5],
 ]);

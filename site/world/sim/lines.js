@@ -12,7 +12,7 @@ export const LINES = {
   miloLunch: L("「宋师傅，早上那杯又凉了。」", "\"Mr. Song, this morning's cup went cold again.\"", { topic: "milo-coffee" }),
   miloBicker: L("「那支铅笔你查一个月了！」", "\"You've been on that pencil for a month!\"", { topic: "pencil-case" }),
   songYawn: L("「哈——啊。没咖啡的早上，方向盘都是软的。」", "\"Haaah. Mornings without coffee make the wheel feel soft.\"", { topic: "song-sleepy", emote: "💧" }),
-  songWindy: L("「今天风真大。」（车顶上好像有顶帽子）", "\"Windy today.\" (there seems to be a hat on the roof)"),
+  songWindy: L("「今天风真大。」", "\"Windy today.\""),
   songNap: L("「就眯……一……」", "\"Just… one… sec…\"", { emote: "💧" }),
   songBlanket: L("「又是你啊，小伙子。」（给阿快盖上毯子）", "\"You again, lad.\" (tucks a blanket over Zip)"),
   songEmptyBench: L("「哟，今天没睡这儿？」", "\"Oh? Nobody sleeping here tonight?\"", { emote: "♪" }),
@@ -66,6 +66,19 @@ export const LINES = {
   yum: L("「好吃！」", "\"Yum!\"", { emote: "♪" }),
   whatsThis: L("「这是什么？……还是还给你吧。」", "\"What's this? …Here, you keep it.\"", { emote: "?" }),
   handsFull: L("「你手里还拿着东西呢。」", "\"Your hands are full.\""),
+
+  excuseMe: L("「借过一下。」", "\"Excuse me.\""),
+  slurp: L("「谢了，正好口渴。」", "\"Thanks, I was thirsty.\"", { emote: "♪" }),
+  ouch: L("「哎哟！谁扔的？」", "\"Ow! Who threw that?\"", { emote: "!" }),
+  soaked: L("「我湿透了！」", "\"I'm soaked!\"", { emote: "💧" }),
+  wokenUp: L("「……嗯？谁？」", "\"…Hm? Who's there?\"", { emote: "?" }),
+  whoTurnedOff: L("「谁关的灯？」", "\"Who turned off the light?\"", { emote: "?" }),
+  lightOnThanks: L("「哦，谢谢。」", "\"Oh, thanks.\""),
+  "visitor:gloomy": L("「……你也不想上班吗？」", "\"…You don't feel like working either?\"", { emote: "💧" }),
+  "visitor:courier-zip": L("「门没锁？！……哦对，我家门从来不锁。」", "\"The door's open?! …Right, I never lock it.\"", { emote: "!" }),
+  "visitor:exact": L("「未预约来访。记下了。」", "\"Unscheduled visit. Noted.\"", { emote: "!" }),
+  "visitor:barista-milo": L("「欢迎！要不要尝尝新豆子？」", "\"Welcome! Want to try the new beans?\"", { emote: "♪" }),
+  "visitor:painter-lin": L("「别看！还没画好！」", "\"Don't look! It's not finished!\"", { emote: "!" }),
 
   // ---- topic replies (§7) ----
   "topic:*:milo-coffee": L("「宋师傅的咖啡？跟我有什么关系。」", "\"Mr. Song's coffee? Not my business.\""),

@@ -3,6 +3,7 @@
 
 import { PALETTE, surface, tint } from "../palette.js";
 import { drawCafeSet, drawSwanLamp } from "../props.js";
+import { CAFE_COUNTER } from "../sim/town.js";
 
 export const plazaZone = {
   id: "plaza",
@@ -26,6 +27,8 @@ export const plazaZone = {
       // Plaza streetlamps
       { x0: 3.0, x1: 3.4, z0: -14.6, z1: -14.2, yMax: 4.6 },
       { x0: 20.2, x1: 20.6, z0: -11.2, z1: -10.8, yMax: 4.6 },
+      // Milo's service counter (you buy on its east side)
+      { x0: CAFE_COUNTER.at[0] - CAFE_COUNTER.half[0], x1: CAFE_COUNTER.at[0] + CAFE_COUNTER.half[0], z0: CAFE_COUNTER.at[1] - CAFE_COUNTER.half[1], z1: CAFE_COUNTER.at[1] + CAFE_COUNTER.half[1], yMax: CAFE_COUNTER.top },
       // Perimeter planter boxes
       { x0: 18.85, x1: 20.15, z0: -2.95, z1: -2.05, yMax: 1.1 },
       { x0: 18.85, x1: 20.15, z0: -8.45, z1: -7.55, yMax: 1.1 },
@@ -75,8 +78,8 @@ export const plazaZone = {
             {
               id: "cafe-croissant",
               kind: "act",
-              pos: [15.0, 1.1, -8.2],
-              radius: 2.4,
+              pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] - 0.35],
+              radius: 1.9,
               label: { zh: "拿一个羊角面包（米洛请客）", en: "Take a croissant (Milo's treat)" },
               onInteract(ctx) {
                 ctx.act?.({ verb: "croissant" });
@@ -85,8 +88,8 @@ export const plazaZone = {
             {
               id: "cafe-coffee",
               kind: "act",
-              pos: [15.0, 1.1, -10.0],
-              radius: 2.4,
+              pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] + 0.35],
+              radius: 1.9,
               label: { zh: "买一杯美式（3 小镇币）", en: "Buy an Americano (3 coins)" },
               onInteract(ctx) {
                 ctx.act?.({ verb: "buyCoffee" });
@@ -272,6 +275,16 @@ export const plazaZone = {
         d.ball([px - 0.25, 0.75, pz], 0.36, { fill: PALETTE.softGreen }, { width: 0.65 });
         d.ball([px + 0.25, 0.82, pz], 0.4, { fill: tint(PALETTE.yellow, 0.3, PALETTE.softGreen) }, { width: 0.65 });
       }
+    }
+    if (S) {
+      // Service counter: a little cart with a striped front, croissant basket and cups
+      const [cx, cz] = CAFE_COUNTER.at;
+      const [hx, hz] = CAFE_COUNTER.half;
+      d.box({ at: [cx, 0, cz], size: [hx * 2, CAFE_COUNTER.top, hz * 2], fill: tint(PALETTE.orange, 0.55, paper) }, { width: 0.8 });
+      d.box({ at: [cx, CAFE_COUNTER.top, cz], size: [hx * 2 + 0.08, 0.04, hz * 2 + 0.08], fill: paper }, { width: 0.6 });
+      for (const k of [-0.4, 0, 0.4]) d.line([cx + hx + 0.005, 0.1, cz + k], [cx + hx + 0.005, CAFE_COUNTER.top - 0.05, cz + k], { width: 0.5, color: PALETTE.yellow });
+      d.tube([cx + 0.05, CAFE_COUNTER.top + 0.04, cz - 0.35], 0.16, [cx + 0.05, CAFE_COUNTER.top + 0.14, cz - 0.35], 0.18, { fill: tint(PALETTE.terracotta, 0.6, paper) }, { width: 0.55 });
+      for (const k of [0.25, 0.42]) d.tube([cx + 0.05, CAFE_COUNTER.top + 0.04, cz + k], 0.045, [cx + 0.05, CAFE_COUNTER.top + 0.16, cz + k], 0.05, { fill: paper }, { width: 0.45 });
     }
     void t;
   },

@@ -20,7 +20,7 @@ export const PLACES = {
   stopBench: { at: [5.3, 0.6], yaw: Math.PI, sit: true },
   postbox: { at: [-1.2, 1.7], yaw: -Math.PI / 2 },
   lampW8: { at: [-8.0, 3.0] },
-  cafeCounter: { at: [14.2, -9.2], yaw: 1.45 },
+  cafeCounter: { at: [14.3, -9.2], yaw: Math.PI / 2 },
   cafeNorth: { at: [15.4, -5.0], yaw: Math.PI / 2, sit: true },
   cafeSouth: { at: [15.4, -11.0], yaw: Math.PI / 2, sit: true },
   cafeSouth2: { at: [17.8, -11.0], yaw: -Math.PI / 2, sit: true },
@@ -51,18 +51,19 @@ export const ITEM_KINDS = {
   envelope: { name: { zh: "蓝信封", en: "Blue envelope" }, tags: ["paper", "letter"], size: [0.22, 0.01, 0.12], mass: 0.05, pocket: true },
   keys: { name: { zh: "一串钥匙", en: "Bunch of keys" }, tags: ["metal", "shiny", "lost"], size: [0.08, 0.02, 0.06], mass: 0.1, pocket: true },
   pencil: { name: { zh: "2B 铅笔", en: "2B pencil" }, tags: ["lost"], size: [0.18, 0.012, 0.012], mass: 0.02, pocket: true },
-  beret: { name: { zh: "贝雷帽", en: "Beret" }, tags: ["hat"], size: [0.26, 0.06, 0.26], mass: 0.08, pocket: false },
+  beret: { name: { zh: "贝雷帽", en: "Beret" }, tags: ["hat", "light"], size: [0.26, 0.06, 0.26], mass: 0.08, pocket: false },
+  crumbs: { name: { zh: "一撮面包屑", en: "Some crumbs" }, tags: ["duckFood", "crumbs"], size: [0.12, 0.01, 0.12], mass: 0.02, pocket: false },
   receipt: { name: { zh: "一张收据", en: "A receipt" }, tags: ["paper"], size: [0.12, 0.005, 0.08], mass: 0.01, pocket: true },
   waterBalloon: { name: { zh: "水气球", en: "Water balloon" }, tags: ["wet", "throwable"], size: [0.16, 0.16, 0.16], mass: 0.4, pocket: false },
 };
 
 // Items present at 06:00 (others appear during the day through events).
 export const START_ITEMS = [
-  { id: "pencil", kind: "pencil", at: null, holder: "sculpture", owner: "exact" },
-  { id: "beret", kind: "beret", at: null, holder: "painter-lin", owner: "painter-lin" },
-  { id: "breadBag", kind: "breadBag", at: null, holder: "gloomy", owner: "gloomy" },
-  { id: "envelope", kind: "envelope", at: null, holder: "courier-zip", owner: "gloomy" },
-  { id: "keys", kind: "keys", at: null, holder: "courier-zip", owner: "courier-zip" },
+  { id: "pencil", kind: "pencil", holder: "sculpture", owner: "exact" }, // stuck in a vane slot
+  { id: "beret", kind: "beret", holder: "head:painter-lin", owner: "painter-lin" }, // worn
+  { id: "breadBag", kind: "breadBag", holder: "bag:gloomy", owner: "gloomy" }, // in the briefcase
+  { id: "envelope", kind: "envelope", holder: "bag:courier-zip", owner: "gloomy" }, // in the mail bag
+  { id: "keys", kind: "keys", holder: "bag:courier-zip", owner: "courier-zip" }, // in a pocket
 ];
 
 // Route 7: arrives :20, leaves :34, first stop 07:20, last 22:20. Drives in from the west over
@@ -95,13 +96,13 @@ export const SCHEDULES = {
     { at: 21.6, place: "stopBench", activity: "sleep", event: "zipSleepsAtStop" },
   ],
   "driver-song": [
-    { at: 6.0, place: "offmap", activity: "ride" }, // the bus brings him; see sim/bus logic
+    { at: 6.0, place: "offmap", activity: "drive" }, // on the bus all day; steps out at stops
   ],
   exact: [
     { at: 6.0, place: "houseC.inside", activity: "stand" },
     { at: 7.6, place: "stop", activity: "stand" },
-    { at: 8.34, place: "offmap", activity: "ride" },
-    { at: 17.34, place: "cafeSouth2", activity: "sit", event: "exactFindsKeys" },
+    { at: 8.1, place: "stop", activity: "ride" },
+    { at: 17.2, place: "cafeSouth2", activity: "sit", event: "exactFindsKeys" },
     { at: 17.9, place: "board", activity: "work", event: "postKeyNotice" },
     { at: 18.4, place: "houseC.table", activity: "sit" },
     { at: 22.0, place: "houseC.table", activity: "sleep" },
@@ -128,28 +129,28 @@ export const SCHEDULES = {
     { at: 6.0, place: "stop", activity: "stand" },
     { at: 12.0, place: "terrace", activity: "stand" },
     { at: 19.0, place: "homeDoor", activity: "stand" },
-    { at: 20.0, place: "offmap", activity: "ride" },
+    { at: 20.0, place: "stop", activity: "ride" },
   ],
   sunny: [
     { at: 6.0, place: "plazaWest", activity: "stroll" },
     { at: 12.0, place: "sculpture", activity: "stand", event: "spinSculpture" },
     { at: 12.3, place: "plazaWest", activity: "stroll" },
-    { at: 18.5, place: "offmap", activity: "ride" },
+    { at: 18.6, place: "stop", activity: "ride" },
   ],
   drama: [
     { at: 6.0, place: "terraceWest", activity: "stroll" },
-    { at: 20.0, place: "offmap", activity: "ride" },
+    { at: 19.8, place: "stop", activity: "ride" },
   ],
   timid: [
     { at: 6.0, place: "homeDoor", activity: "stand" },
     { at: 13.0, place: "parkNW", activity: "stand" },
-    { at: 18.0, place: "offmap", activity: "ride" },
+    { at: 17.9, place: "stop", activity: "ride" },
   ],
   "detective-holmes": [
     { at: 6.0, place: "sculpture", activity: "stand" },
     { at: 13.25, place: "cafeSouth2", activity: "stand", event: "glint" },
     { at: 13.4, place: "sculpture", activity: "stand" },
-    { at: 21.0, place: "offmap", activity: "ride" },
+    { at: 20.9, place: "stop", activity: "ride" },
   ],
   "wizard-mira": [
     { at: 6.0, place: "parkNW", activity: "stand" },
@@ -168,3 +169,13 @@ export function resolvePlace(name) {
   if (!b) return p;
   return { at: p[b], yaw: p.yaw };
 }
+
+// ---- reality rules (docs/world-modules.md §3.5) ----------------------------------------------------
+export const REACH = 1.3; // m: take / give / push / switch — arm's length (horizontal, from your centre)
+export const TALK_REACH = 2.4; // m: conversation distance
+export const FACING_COS = 0.5; // must face the target within ±60°
+export const SPEECH_RANGE = 6; // m: a normal voice; each wall halves it
+export const SHOUT_RANGE = 20; // m
+export const SIGHT_RANGE = 22; // m
+export const SIGHT_COS = 0.5; // ±60° field of view (≈120°)
+export const CAFE_COUNTER = { at: [14.95, -9.2], half: [0.3, 0.7], top: 0.95, serve: [15.75, -9.2] };

@@ -1,0 +1,220 @@
+// What the player can do, each checked against the reality rules: within arm's reach, facing
+// it, nothing in between (R-手够得着); trades at the counter with the keeper there (R-交易在柜台);
+// conversations make people stop and face you (R-会理人). A refused action reports why.
+
+import { CAFE_COUNTER, FACING_COS, ITEM_KINDS, PLACES, REACH, SHOUT_RANGE, TALK_REACH } from "../town.js";
+import { LINES } from "../lines.js";
+import { ROW_HOUSES, houseGeometry } from "../../houses.js";
+
+export function installActions(L) {
+  const { sim } = L;
+
+  const fail = (reason) => {
+    L.events.push({ type: "fail", reason });
+    return false;
+  };
+
+  // Horizontal reach + facing + no wall between you and (x, z).
+  const reachable = (x, z, r = REACH) => {
+    const p = L.playerPos();
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d > r) return fail("tooFar");
+    if (d > 0.45) {
+      const yaw = sim.input.yaw;
+      if ((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d < FACING_COS) return fail("notFacing");
+    }
+    if (L.walls(p.x, p.z, x, z) > 0) return fail("blocked");
+    return true;
+  };
+  L.reachable = reachable;
+
+  const awake = (a) => a.goal?.activity !== "sleep";
+  const handsFree = () => !L.player.hand || fail("handsFull");
+
+  function reply(agentId, key) {
+    L.say(agentId, key);
+    L.events.push({ type: "reply", agent: agentId, key, zh: LINES[key]?.zh, en: LINES[key]?.en });
+  }
+  L.reply = reply;
+
+  function talkable(a) {
+    if (!a || a.mode === "hidden") return fail("gone");
+    if (!reachable(a.x, a.z, TALK_REACH)) return false;
+    if (!awake(a)) {
+      L.emote(a.id, "💤", 120);
+      return fail("asleep");
+    }
+    if (sim.tick < a.grudgeUntil) {
+      reply(a.id, "grudge");
+      return false;
+    }
+    return true;
+  }
+
+  // ---- hands ------------------------------------------------------------------------------------
+  function pickup(itemId) {
+    const item = L.items.get(itemId);
+    if (!item || !handsFree()) return;
+    if (item.holder === "board") {
+      if (!reachable(3.9, -3.95, REACH + 0.5)) return;
+      L.giveTo(item, "player");
+      L.board.keyNotice = false;
+      return;
+    }
+    if (item.holder !== null) return fail("notFree");
+    const p = L.itemPos(item);
+    if (!p || !reachable(p[0], p[2])) return;
+    L.giveTo(item, "player");
+  }
+
+  function release(speed, yaw, pitch) {
+    const itemId = L.player.hand;
+    if (!itemId) return fail("emptyHands");
+    const item = L.items.get(itemId);
+    const p = L.playerPos();
+    const fx = Math.sin(yaw) * Math.cos(pitch);
+    const fy = Math.sin(pitch);
+    const fz = Math.cos(yaw) * Math.cos(pitch);
+    // Let go in front of you — never inside a wall.
+    const ahead = L.walls(p.x, p.z, p.x + fx * 0.55, p.z + fz * 0.55) > 0 ? 0.1 : 0.55;
+    const at = [p.x + fx * ahead, p.y + (speed > 0 ? 1.35 : 0.9), p.z + fz * ahead];
+    const vel = speed > 0 ? [fx * speed, fy * speed + 2.0, fz * speed] : [0, 0, 0];
+    L.dropItem(item, at, vel);
+    if (speed > 4) L.flying.set(itemId, { until: sim.tick + 120, hit: new Set() });
+  }
+
+  function stow(slot) {
+    const pl = L.player;
+    const hand = pl.hand;
+    if (hand && !ITEM_KINDS[L.items.get(hand).kind].pocket) return fail("tooBig");
+    const cur = pl.pockets[slot];
+    pl.pockets[slot] = hand;
+    pl.hand = cur;
+  }
+
+  // ---- people -----------------------------------------------------------------------------------
+  function talk(agentId) {
+    const a = L.agent(agentId);
+    if (!talkable(a)) return;
+    L.engage(a);
+    const hour = L.hour();
+    const key = `talk:${a.id}:${hour < 12 ? "am" : hour < 18 ? "pm" : "night"}`;
+    reply(a.id, LINES[key] ? key : `talk:${a.id}`);
+  }
+
+  function give(agentId) {
+    const a = L.agent(agentId);
+    if (!L.player.hand) return fail("emptyHands");
+    if (!a || !reachable(a.x, a.z, REACH + 0.25)) return;
+    if (!awake(a)) return fail("asleep");
+    if (sim.tick < a.grudgeUntil) return reply(a.id, "grudge");
+    L.engage(a);
+    L.receive(a, L.items.get(L.player.hand)); // story + generic reactions (social.js)
+  }
+
+  function sayTopic(agentId, topic) {
+    const a = L.agent(agentId);
+    if (!L.player.topics.has(topic)) return;
+    if (!talkable(a)) return;
+    L.engage(a);
+    L.hearTopic(a, topic);
+  }
+
+  function push(agentId) {
+    const a = L.agent(agentId);
+    if (!a || a.mode === "hidden" || !reachable(a.x, a.z, REACH + 0.15)) return;
+    const p = L.playerPos();
+    const d = Math.hypot(a.x - p.x, a.z - p.z) || 1;
+    a.stumble = { vx: ((a.x - p.x) / d) * 2.6, vz: ((a.z - p.z) / d) * 2.6, until: sim.tick + 30, ticks: 30 };
+    if (a.mode === "sit") a.mode = "stand";
+    L.disengage(a);
+    L.onShoved(a);
+  }
+
+  function shout() {
+    const p = L.playerPos();
+    L.events.push({ type: "sound", name: "shout", at: [p.x, p.z] });
+    L.onShout(p, SHOUT_RANGE);
+  }
+
+  // ---- places -----------------------------------------------------------------------------------
+  function atCounter() {
+    const p = L.playerPos();
+    if (Math.hypot(p.x - CAFE_COUNTER.serve[0], p.z - CAFE_COUNTER.serve[1]) > 1.1) return fail("notAtCounter");
+    if (!reachable(CAFE_COUNTER.at[0], CAFE_COUNTER.at[1], 1.6)) return false;
+    const milo = L.agent("barista-milo");
+    const minding = milo.goal?.activity === "work" && !milo.errand && Math.hypot(milo.x - PLACES.cafeCounter.at[0], milo.z - PLACES.cafeCounter.at[1]) < 0.8;
+    if (!minding) return fail("nobodyAtCounter");
+    return milo;
+  }
+
+  function buyCoffee() {
+    if (!handsFree()) return;
+    const milo = atCounter();
+    if (!milo) return;
+    if (L.player.coins < 3) return reply(milo.id, "miloNoCoins");
+    L.player.coins -= 3;
+    L.spawnItem(L.newItemId("coffee"), "coffee", { holder: "player" });
+    reply(milo.id, "miloSells");
+  }
+
+  function takeCroissant() {
+    if (!handsFree()) return;
+    const milo = atCounter();
+    if (!milo) return;
+    L.spawnItem(L.newItemId("croissant"), "croissant", { holder: "player" });
+    reply(milo.id, "miloCroissant");
+  }
+
+  function spinSculpture() {
+    const p = L.playerPos();
+    if (Math.hypot(p.x - 11.5, p.z + 8.5) > 2.8) return fail("tooFar");
+    const pencil = L.items.get("pencil");
+    if (pencil && pencil.holder === "sculpture") {
+      L.dropItem(pencil, [11.0, 2.6, -7.6], [-0.8, 0.5, 0.6]);
+      const holmes = L.agent("detective-holmes");
+      if (L.canSee(holmes, 11.0, -7.6)) L.say("detective-holmes", "holmesPencil");
+    }
+  }
+
+  function readBoard() {
+    if (!reachable(4.5, -4.0, 2.4)) return;
+    if (L.board.keyNotice) L.player.topics.add("key-on-board");
+  }
+
+  function toggleLight(houseId) {
+    const b = ROW_HOUSES.find((h) => h.id === houseId);
+    if (!b) return;
+    const g = houseGeometry(b);
+    if (!reachable(g.doorX + 0.9, g.fz + 0.25, REACH + 0.4)) return;
+    L.setLight(houseId, !L.houses[houseId]?.light, true);
+  }
+
+  L.act = (msg) => {
+    switch (msg.verb) {
+      case "pickup": return pickup(msg.target);
+      case "drop": return release(0, msg.yaw, msg.pitch);
+      case "throw": return release(Math.min(11, 3 + msg.charge * 8), msg.yaw, msg.pitch);
+      case "stow": return stow(msg.slot);
+      case "talk": return talk(msg.target);
+      case "endTalk": {
+        const a = L.agent(L.player.talkingTo);
+        if (a) L.disengage(a);
+        L.player.talkingTo = null;
+        return;
+      }
+      case "give": return give(msg.target);
+      case "say": return sayTopic(msg.target, msg.topic);
+      case "push": return push(msg.target);
+      case "shout": return shout();
+      case "buyCoffee": return buyCoffee();
+      case "croissant": return takeCroissant();
+      case "spin": return spinSculpture();
+      case "readBoard": return readBoard();
+      case "toggleLight": return toggleLight(msg.target);
+      default:
+    }
+  };
+}
