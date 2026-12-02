@@ -887,3 +887,71 @@ body {
     padding: 4px 10px;
   }
 }
+
+/* ---- P3: trouble, wet, page turn ---- */
+.trouble-badge {
+  background: var(--ink);
+  color: var(--yellow);
+  letter-spacing: 2px;
+}
+
+.trouble-badge.chased {
+  animation: trouble-blink 0.5s steps(2) infinite;
+}
+
+@keyframes trouble-blink {
+  50% { background: var(--orange); color: var(--ink); }
+}
+
+.wet-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 120px 30px rgba(75, 163, 199, 0.55);
+}
+
+.wet-overlay[hidden] {
+  display: none;
+}
+
+.page-turn {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(33, 31, 23, 0.35);
+  perspective: 1200px;
+  pointer-events: auto;
+}
+
+.page-turn[hidden] {
+  display: none;
+}
+
+.page-sheet {
+  width: min(70vw, 520px);
+  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  font-size: clamp(22px, 5vw, 40px);
+  font-weight: 700;
+  color: var(--ink);
+  transform-origin: left center;
+  animation: page-flip 1.6s ease-in-out;
+}
+
+@keyframes page-flip {
+  0% { transform: rotateY(-100deg); opacity: 0; }
+  40% { transform: rotateY(0deg); opacity: 1; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-sheet,
+  .trouble-badge.chased {
+    animation: none;
+  }
+}

@@ -162,6 +162,7 @@ export function installSocial(L) {
 
   L.onShoved = (a) => {
     a.grudgeUntil = sim.tick + 60 * 60;
+    L.offence("shove", a.x, a.z, 1);
     L.emote(a.id, "!", 240);
     L.say(a.id, "pushed");
     for (const o of witnesses(a.x, a.z, a.id)) {
@@ -173,14 +174,23 @@ export function installSocial(L) {
   };
 
   L.onHit = (a, item) => {
+    const wet = item.tags.includes("wet");
+    if (wet) {
+      a.wetUntil = L.hour() + 0.5;
+      L.burstBalloon(item, [a.x, a.y + 1.2, a.z]);
+      // Some people just throw one back — that's a water fight, not trouble.
+      if (L.retaliate(a)) return;
+    }
     a.grudgeUntil = sim.tick + 60 * 60;
-    L.say(a.id, item.tags.includes("wet") ? "soaked" : "ouch");
+    L.say(a.id, wet ? "soaked" : "ouch");
+    L.offence("hit", a.x, a.z, wet ? 1 : 2);
     if (L.canSeePlayer(a, { fov: -1 })) {
       a.lookAt = "player";
       a.lookUntil = sim.tick + 180;
     }
   };
 
+  L.flee = (a, dist) => flee(a, dist);
   function flee(a, dist) {
     const p = L.playerPos();
     const d = Math.hypot(a.x - p.x, a.z - p.z) || 1;
@@ -240,6 +250,7 @@ export function installSocial(L) {
     const a = residentHome(h);
     if (a && a.goal?.activity !== "sleep" && L.canSeePlayer(a, { fov: -1, range: 8 })) {
       L.say(a.id, on ? "lightOnThanks" : "whoTurnedOff");
+      if (!on) L.offence("lights", a.x, a.z, 1);
       if (!on && L.hour() > 18.5) {
         const g = houseGeometry(ROW_HOUSES.find((b) => b.id === h));
         L.errand(a, [{ to: { at: [g.doorX + 0.9, g.fz + 0.75] }, then: () => {
@@ -273,6 +284,8 @@ export function installSocial(L) {
           house.visitor = true;
           L.emote(a.id, a.goal?.activity === "sleep" ? "?" : "!", 200);
           L.say(a.id, a.goal?.activity === "sleep" ? "wokenUp" : `visitor:${a.id}`);
+          // Sneaking into someone's home at night is trouble.
+          if (L.hour() >= 21.5) L.trouble.points += 1;
           a.lookAt = "player";
           a.lookUntil = sim.tick + 240;
         }

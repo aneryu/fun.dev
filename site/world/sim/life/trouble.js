@@ -1,0 +1,150 @@
+// Trouble (麻烦值) and the town patrol (docs/town-life-design.md §7).
+//  - Mischief only counts if someone saw (or, for noise, heard) it: witnesses call it out.
+//  - 1+ point: level 1 (people remember); 3+: level 2 (Patrol Gu comes running, whistle);
+//    6+: level 3 (everyone keeps away, Milo won't serve you).
+//  - Out of everyone's sight, it cools down; Gu gives up when he loses you long enough.
+//  - Caught: walked home, door locked from outside, grounded for the rest of the day.
+
+import { findPath } from "../nav.js";
+
+const LEVELS = [1, 3, 6];
+const PATROL_RUN = 5.2; // m/s: you outrun him sprinting (6.6), not walking (4.2)
+const PATROL_POST = [33.0, 6.5]; // east end of Main Street
+const HOME_INSIDE = [-6.0, -6.4];
+const HOME_DOOR = [-6.0, -2.0];
+
+export function installTrouble(L) {
+  const { sim, nav } = L;
+  L.trouble = { points: 0, lastSeen: -1e9, level: 0, grounded: false, caughtAt: null };
+
+  const level = () => {
+    const p = L.trouble.points;
+    return p >= LEVELS[2] ? 3 : p >= LEVELS[1] ? 2 : p >= LEVELS[0] ? 1 : 0;
+  };
+
+  // Something naughty happened at (x, z). `noise`: also counts if merely heard.
+  L.offence = (kind, x, z, weight = 1, { noise = 0, except = null } = {}) => {
+    const witnesses = [];
+    for (const a of L.agents.values()) {
+      if (a.mode === "hidden" || a.id === except || a.goal?.activity === "sleep") continue;
+      const sees = L.canSee(a, x, z, { range: 18 });
+      const hears = noise > 0 && L.canHear(x, z, a.x, a.z, noise);
+      if (sees || hears) witnesses.push(a);
+    }
+    if (!witnesses.length) return false;
+    L.trouble.points += weight;
+    L.trouble.lastSeen = sim.tick;
+    const w = witnesses.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    if (w.id !== "patrol") L.say(w.id, kind === "noise" ? "noiseComplaint" : "sawThat");
+    for (const a of witnesses) {
+      a.lookAt = "player";
+      a.lookUntil = sim.tick + 180;
+    }
+    return true;
+  };
+
+  // ---- the patrol ---------------------------------------------------------------------------------
+  const gu = () => L.agent("patrol");
+  function dispatch() {
+    const g = gu();
+    g.onBus = false;
+    g.mode = "stand";
+    g.x = PATROL_POST[0];
+    g.z = PATROL_POST[1];
+    g.y = 0;
+    g.yaw = -Math.PI / 2;
+    g.goal = { activity: "chase", at: PATROL_POST, run: true };
+    g.chase = { lastKnown: null, lostAt: sim.tick, repath: 0 };
+    L.events.push({ type: "sound", name: "whistle", at: [g.x, g.z] });
+    L.say("patrol", "patrolComing", { range: 40 });
+  }
+  function standDown() {
+    const g = gu();
+    g.chase = null;
+    L.goTo(g, { at: PATROL_POST }, "patrolHome", {
+      then: (a) => {
+        a.mode = "hidden";
+        a.onBus = true;
+      },
+    });
+  }
+
+  function caught() {
+    const g = gu();
+    L.trouble.points = 0;
+    L.trouble.grounded = true;
+    L.trouble.caughtAt = sim.tick;
+    L.say("patrol", "patrolCaught", { range: 40 });
+    // Walked home: you're placed inside and the door is locked behind you.
+    const pl = L.player;
+    if (pl.hand) {
+      const it = L.items.get(pl.hand);
+      if (it?.tags.includes("wet")) L.consume(it);
+    }
+    pl.seated = null;
+    L.physics.teleportPlayer(HOME_INSIDE[0], 0.05, HOME_INSIDE[1]);
+    sim.state.homeDoorOpen = false;
+    sim.state.homeDoorLocked = true;
+    g.x = HOME_DOOR[0];
+    g.z = HOME_DOOR[1] + 1.2;
+    g.chase = null;
+    standDown();
+  }
+
+  L.troubleThink = () => {
+    const t = L.trouble;
+    const p = L.playerPos();
+    // Seen by anyone awake? Then it doesn't cool down.
+    let seen = false;
+    for (const a of L.agents.values()) {
+      if (a.mode === "hidden" || a.goal?.activity === "sleep") continue;
+      if (L.canSee(a, p.x, p.z, { range: a.id === "patrol" ? 26 : 12 })) {
+        seen = true;
+        break;
+      }
+    }
+    if (seen && t.points > 0) t.lastSeen = sim.tick;
+    // Cooling: a point every 10 town-minutes out of sight (after 10 quiet minutes).
+    const quiet = sim.tick - t.lastSeen;
+    if (t.points > 0 && quiet > 600 && quiet % 600 < 6) t.points = Math.max(0, t.points - 1);
+    t.level = level();
+
+    const g = gu();
+    if (t.level >= 2 && g.mode === "hidden" && !t.grounded) dispatch();
+    if (g.chase) {
+      const sees = L.canSee(g, p.x, p.z, { range: 26, fov: 0.2 });
+      if (sees) {
+        g.chase.lastKnown = [p.x, p.z];
+        g.chase.lostAt = sim.tick;
+        L.once(`patrolShout:${Math.floor(sim.tick / 900)}`, () => L.say("patrol", "patrolStop", { range: 30 }));
+      }
+      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0) return caught();
+      if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || t.level < 2) {
+        // Lost you for 20 town-minutes (or you've cooled down): he gives up.
+        L.say("patrol", "patrolGivesUp", { range: 20 });
+        t.points = Math.min(t.points, 2);
+        return standDown();
+      }
+      if (sim.tick >= g.chase.repath && g.chase.lastKnown) {
+        g.chase.repath = sim.tick + 30;
+        g.path = findPath(nav, [g.x, g.z], g.chase.lastKnown);
+        g.pathIdx = 1;
+        g.goal = { activity: "chase", at: g.chase.lastKnown, run: true, speed: PATROL_RUN };
+        g.mode = g.path && g.path.length > 1 ? "walk" : "stand";
+      }
+    }
+    // Level 3: people who see you keep their distance.
+    if (t.level >= 3) {
+      for (const a of L.agents.values()) {
+        if (a.id === "patrol" || a.mode === "hidden" || a.errand || a.talking || a.fleeUntil > sim.tick) continue;
+        if (Math.hypot(a.x - p.x, a.z - p.z) < 5 && L.canSee(a, p.x, p.z)) {
+          a.fleeUntil = sim.tick + 240;
+          L.flee(a, 6);
+          L.emote(a.id, "!", 120);
+        }
+      }
+    }
+  };
+
+  L.troubleSnapshot = () => ({ level: L.trouble.level, points: L.trouble.points, grounded: L.trouble.grounded, chased: Boolean(gu().chase) });
+}

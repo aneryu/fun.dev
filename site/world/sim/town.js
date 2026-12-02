@@ -57,6 +57,7 @@ export const ITEM_KINDS = {
   crumbs: { name: { zh: "一撮面包屑", en: "Some crumbs" }, tags: ["duckFood", "crumbs"], size: [0.12, 0.01, 0.12], mass: 0.02, pocket: false },
   receipt: { name: { zh: "一张收据", en: "A receipt" }, tags: ["paper"], size: [0.12, 0.005, 0.08], mass: 0.01, pocket: true },
   waterBalloon: { name: { zh: "水气球", en: "Water balloon" }, tags: ["wet", "throwable"], size: [0.16, 0.16, 0.16], mass: 0.4, pocket: false },
+  floatRing: { name: { zh: "游泳圈", en: "Swim ring" }, tags: ["light"], size: [0.6, 0.15, 0.6], mass: 0.3, pocket: false },
 };
 
 // Items present at 06:00 (others appear during the day through events).
@@ -99,6 +100,9 @@ export const SCHEDULES = {
   ],
   "driver-song": [
     { at: 6.0, place: "offmap", activity: "drive" }, // on the bus all day; steps out at stops
+  ],
+  patrol: [
+    { at: 6.0, place: "offmap", activity: "patrolHome" }, // at the post; comes out for trouble (trouble.js)
   ],
   exact: [
     { at: 6.0, place: "houseC.inside", activity: "stand" },
@@ -200,3 +204,12 @@ export function customSchedule(zone, index) {
     { at: 19.6 + (index % 2) * 0.5, place: "stop", activity: "ride" },
   ];
 }
+
+// Keepsakes: one per chain, kept on your shelf across days (docs/town-life-design.md §8).
+export const KEEPSAKES = {
+  pass: { chain: "A", from: "driver-song", name: { zh: "宋师傅的月票", en: "Mr. Song's bus pass" }, use: { zh: "车停站时，在车门边「上车坐一圈」：一小时后回到站台", en: "When the bus is in, “ride a loop” at its door: back at the stop an hour later" } },
+  postcard: { chain: "B", from: "gloomy", name: { zh: "海边寄来的明信片", en: "A postcard from the sea" }, use: { zh: "每天一开始，你就记得「蓝信封」这件事", en: "Every day starts with you remembering the blue envelope" } },
+  brush: { chain: "C", from: "painter-lin", name: { zh: "小林的画笔", en: "Lin's brush" }, use: { zh: "对着墙按 B 涂鸦（被人看见会惹麻烦）", en: "Press B facing a wall to doodle (trouble if seen)" } },
+  harmonica: { chain: "D", from: "courier-zip", name: { zh: "阿快的旧口琴", en: "Zip's old harmonica" }, use: { zh: "按 H 吹一段：附近的人会停下听，鸭子会游过来（半夜吹会吵醒人）", en: "Press H to play: people nearby stop to listen, the duck swims over (at night you'll wake people)" } },
+};
+export const WATER_TAP = { at: [-14.3, -15.4] };

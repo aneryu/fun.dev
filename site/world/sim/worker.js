@@ -9,7 +9,7 @@
 //   { type: "act", verb, target?, topic?, ... }    (player actions: pickup/drop/throw/give/say/…)
 // Worker → page: { type: "snap", snapshot } at the tick rate, batched per real-time frame.
 
-import { createSim, TICK_DT } from "./core.js";
+import { createSim, TICK_DT, WAKE_SPOT } from "./core.js";
 import { createJoltPhysics, loadJolt } from "./physics-jolt.js";
 import { DAY_START } from "../clock.js";
 
@@ -21,19 +21,19 @@ let looping = false;
 
 // Build the day from 06:00 and replay it up to `hour` (entry, or a debug time jump), so the town
 // is exactly as it would be had you watched it all along.
-async function buildDay(hour, spawn) {
+async function buildDay(hour, spawn, { newDay = false } = {}) {
   const Jolt = await loadJolt(); // a fresh WebAssembly instance: the previous day's memory goes
   const physics = createJoltPhysics(Jolt);
-  sim = createSim(physics, { startHour: DAY_START, seed: config.seed, spawn, customs: config.customs });
+  sim = createSim(physics, { startHour: DAY_START, seed: config.seed, spawn, customs: config.customs, keepsakes: config.keepsakes });
   const t0 = performance.now();
   sim.fastForwardTo(hour);
-  postMessage({ type: "ready", snapshot: sim.snapshot(), ffMs: performance.now() - t0 });
+  postMessage({ type: "ready", snapshot: sim.snapshot(), ffMs: performance.now() - t0, newDay, day: config.day });
   last = performance.now();
   carry = 0;
 }
 
 async function init(msg) {
-  config = { seed: msg.seed, customs: msg.customs || [] };
+  config = { seed: msg.seed, customs: msg.customs || [], keepsakes: msg.keepsakes || [], day: 1 };
   await buildDay(msg.startHour, msg.spawn);
   if (!looping) {
     looping = true;
@@ -46,11 +46,24 @@ function loop() {
     setTimeout(loop, 4);
     return;
   }
+  // Midnight (or bed): turn the page. Keepsakes carry over; everything else starts fresh.
+  if (sim.dayOver) {
+    config.keepsakes = [...sim.life.keepsakes];
+    config.day += 1;
+    sim = null;
+    buildDay(DAY_START, WAKE_SPOT, { newDay: true })
+      .then(loop)
+      .catch((err) => postMessage({ type: "error", message: String(err?.stack || err) }));
+    return;
+  }
+  // Riding the bus loop: the hour aboard passes quickly.
+  const fast = sim.life.player.riding ? 40 : 1;
   const now = performance.now();
   carry += Math.min(0.25, (now - last) / 1000);
   last = now;
   let stepped = 0;
-  while (carry >= TICK_DT && stepped < 8) {
+  if (fast > 1) carry = TICK_DT * fast;
+  while (carry >= TICK_DT && stepped < 8 * fast) {
     sim.step();
     carry -= TICK_DT;
     stepped++;

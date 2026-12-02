@@ -9,7 +9,7 @@ import { collectWorldGeometry } from "../zones/index.js";
 import { advanceSculpture } from "../zones/plaza.js";
 import { buildNav } from "./nav.js";
 import { createLife } from "./life/index.js";
-import { DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
+import { DAY_END, DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
 import { mulberry32 } from "./rng.js";
 
 export const TICK_HZ = 60;
@@ -32,7 +32,10 @@ function baseState() {
   return { homeDoorOpen: true, homeDoorAnim: 1, sculptureAngle: 0, sculptureBoost: 0 };
 }
 
-export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [] } = {}) {
+// Where you wake up after the page turns: beside your bed.
+export const WAKE_SPOT = { x: -7.9, y: 0, z: -7.7, yaw: Math.PI };
+
+export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [], keepsakes = [] } = {}) {
   const sim = {
     tick: 0,
     clockTick: 0, // advances with tick unless the clock is paused (debug / screenshots)
@@ -57,11 +60,15 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
   // Residents, items, the bus and the duck.
   sim.nav = buildNav(colliders, floors);
   sim.seats = collectWorldGeometry(sim.state, 0).interactables.filter((i) => i.kind === "seat");
-  sim.life = createLife(sim, sim.nav, physics, { customs });
+  sim.life = createLife(sim, sim.nav, physics, { customs, keepsakes });
+  // The page turns at midnight (or when you go to bed): the worker builds the next day.
+  sim.dayOver = false;
+  const lastTick = Math.round(((DAY_END - DAY_START) * SECONDS_PER_HOUR) / TICK_DT);
   sim.act = (msg) => sim.life.act(msg);
 
   sim.time = () => sim.clockTick * TICK_DT;
-  sim.hour = () => wrapHour(sim.startHour + sim.time() / SECONDS_PER_HOUR);
+  // 06:00 → 24:00, no wrap: the day ends at midnight (dayOver) and a new one is built.
+  sim.hour = () => Math.min(DAY_END - 1e-6, sim.startHour + sim.time() / SECONDS_PER_HOUR);
 
   sim.step = () => {
     const t = sim.time();
@@ -97,7 +104,8 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && inp.jump ? JUMP_SPEED : 0, TICK_DT);
     physics.step(TICK_DT);
     sim.tick++;
-    if (sim.clockRunning) sim.clockTick++;
+    if (sim.clockRunning && sim.clockTick < lastTick) sim.clockTick++;
+    if (sim.clockTick >= lastTick || sim.life.pageTurnRequested) sim.dayOver = true;
   };
 
   // Advance without a player watching (fast-forward to the entry hour).
@@ -105,7 +113,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     const target = Math.round(((wrapHour(hour) - sim.startHour) * SECONDS_PER_HOUR) / TICK_DT);
     const frozen = sim.input.frozen;
     sim.input.frozen = true;
-    while (sim.clockTick < target) sim.step();
+    while (sim.clockTick < target && !sim.dayOver) sim.step();
     sim.input.frozen = frozen;
   };
 
@@ -117,6 +125,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     bodies: physics.readBodies(),
     bodyIds: physics.bodyIds(),
     life: sim.life.snapshot(),
+    dayOver: sim.dayOver,
   });
 
   return sim;

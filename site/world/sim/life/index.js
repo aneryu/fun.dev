@@ -14,8 +14,10 @@ import { installDuck } from "./duck.js";
 import { installStory } from "./story.js";
 import { installSocial } from "./social.js";
 import { installActions } from "./actions.js";
+import { installTrouble } from "./trouble.js";
+import { installPlay } from "./play.js";
 
-export function createLife(sim, nav, physics, { customs = [] } = {}) {
+export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } = {}) {
   const L = createContext(sim, nav, physics);
   L.customs = customs;
   L.flying = new Map();
@@ -27,6 +29,8 @@ export function createLife(sim, nav, physics, { customs = [] } = {}) {
   installStory(L);
   installSocial(L);
   installActions(L);
+  installTrouble(L);
+  installPlay(L, keepsakes);
 
   // 10 Hz: decisions.
   L.think = () => {
@@ -37,6 +41,8 @@ export function createLife(sim, nav, physics, { customs = [] } = {}) {
     L.songTick();
     L.socialThink();
     L.ownersReclaim();
+    L.troubleThink();
+    L.rideTick();
     for (const a of L.agents.values()) {
       if (a.goal?.activity === "sleep" && a.mode === "sit" && !a.emote) L.emote(a.id, "💤", 600);
       if (a.emote && sim.tick > a.emoteUntil) a.emote = null;
@@ -50,6 +56,7 @@ export function createLife(sim, nav, physics, { customs = [] } = {}) {
     L.stepAgents(dt);
     L.stepDuck(dt);
     L.checkHits();
+    L.balloonTick();
   };
 
   L.movers = () => L.agentMovers();
@@ -68,6 +75,8 @@ export function createLife(sim, nav, physics, { customs = [] } = {}) {
       cafeOpen: L.hour() >= 6.85 && L.hour() < L.cafeClose,
       world: { homeDoorOpen: sim.state.homeDoorOpen, sculptureAngle: sim.state.sculptureAngle },
       houses: L.houseLights(),
+      trouble: L.troubleSnapshot(),
+      play: L.playSnapshot(),
       player: {
         hand: L.player.hand ? { id: L.player.hand, kind: L.items.get(L.player.hand)?.kind } : null,
         pockets: L.player.pockets.map((id) => (id ? { id, kind: L.items.get(id)?.kind } : null)),

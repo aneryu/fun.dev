@@ -25,6 +25,8 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     Digit1: "pocket1",
     Digit2: "pocket2",
     Digit3: "pocket3",
+    KeyB: "doodle",
+    KeyH: "harmonica",
   };
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") {

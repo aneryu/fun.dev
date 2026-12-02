@@ -43,6 +43,7 @@ export function createContext(sim, nav, physics) {
   // A resident says a line. The player overhears it (and learns its topic) only if they can hear
   // it: within speaking range, halved per wall in between (perception.js).
   L.say = (agentId, key, { range = SPEECH_RANGE } = {}) => {
+    if (!L.canHear) return;
     const line = LINES[key];
     if (!line) return;
     const a = L.agent(agentId);

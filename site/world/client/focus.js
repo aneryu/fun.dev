@@ -17,6 +17,10 @@ export function gatherInteractables(state, time, life, bodyMap, view, lang, copy
     const name = npc?.character?.name?.[lang] || npc?.character?.name?.zh || a.id;
     out.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, name, pos: [a.x, a.y + (a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.0, label: { zh: name, en: name } });
   }
+  // With Mr. Song's pass: ride a loop from the bus door while it's at the stop.
+  if (life.play?.keepsakes.includes("pass") && life.bus.stopped) {
+    out.push({ id: "bus-ride", kind: "act", pos: [7.75, 1.5, 3.2], radius: 3.0, label: { zh: copy.actions.ride, en: copy.actions.ride }, onInteract: (ctx) => ctx.act({ verb: "rideBus" }) });
+  }
   for (const it of life.items) {
     const b = it.holder === null ? bodyMap.get(it.id) : null;
     if (b && Math.hypot(b[0] - view.x, b[2] - view.z) <= REACH) {

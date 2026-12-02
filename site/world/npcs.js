@@ -387,6 +387,23 @@ export const BASE_NPCS = [
       lines: getRole("astronaut").dialogue,
     },
   }),
+  // Patrol Gu: keeps the peace; only comes out when someone makes trouble (sim/life/trouble.js).
+  makeNpc({
+    id: "patrol",
+    role: "courier",
+    recipe: {
+      ...randomizeRecipe("patrol-gu", { role: "courier", keepRoleTemplate: true }),
+      name: { zh: "巡逻员老顾", en: "Patrol Gu" },
+    },
+    basePos: [33, 0, 6.5],
+    yaw: -Math.PI / 2,
+    mode: "stand",
+    simOnly: true,
+    dialogue: {
+      speaker: { zh: "老顾 · 巡逻员", en: "Gu · Town Patrol" },
+      lines: [{ zh: "「小镇安安静静的最好。」", en: "\"A quiet town is a good town.\"" }],
+    },
+  }),
   // Route 7's driver: lives on the bus (the simulation shows him at the door while it stops).
   makeNpc({
     id: "driver-song",

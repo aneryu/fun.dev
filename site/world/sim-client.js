@@ -3,7 +3,7 @@
 
 const INTERP_DELAY = 1 / 60; // render one tick behind the newest snapshot
 
-export function startSim({ startHour, seed = 20261202, spawn, customs = [], timeoutMs = 20000 }) {
+export function startSim({ startHour, seed = 20261202, spawn, customs = [], keepsakes = [], timeoutMs = 20000 }) {
   return new Promise((resolve, reject) => {
     let worker;
     try {
@@ -41,6 +41,9 @@ export function startSim({ startHour, seed = 20261202, spawn, customs = [], time
       },
       setHour(hour) {
         worker.postMessage({ type: "setHour", hour });
+      },
+      clearKeepsakes() {
+        worker.postMessage({ type: "clearKeepsakes" });
       },
       pauseClock(paused) {
         worker.postMessage({ type: "pauseClock", paused });
@@ -109,6 +112,7 @@ export function startSim({ startHour, seed = 20261202, spawn, customs = [], time
         nextAt = now;
         client.ffMs = msg.ffMs;
         client.days = (client.days || 0) + 1;
+        if (msg.newDay) client.onNewDay?.(msg.day);
         resolve(client);
         return;
       }
@@ -124,6 +128,6 @@ export function startSim({ startHour, seed = 20261202, spawn, customs = [], time
       clearTimeout(timer);
       reject(new Error(e.message || "simulation worker failed"));
     };
-    worker.postMessage({ type: "init", startHour, seed, spawn, customs });
+    worker.postMessage({ type: "init", startHour, seed, spawn, customs, keepsakes });
   });
 }

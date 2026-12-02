@@ -12,6 +12,7 @@ import { NPC_BY_ID, NPCS } from "./npcs.js";
 import { getRole } from "../show/character.js";
 import { createHud } from "./hud.js";
 import { houseAt } from "./houses.js";
+import { KEEPSAKES } from "./sim/town.js";
 import { copyFor } from "./client/copy.js";
 import { initRenderer } from "./client/renderer.js";
 import { createView } from "./client/view.js";
@@ -71,6 +72,7 @@ export async function bootWorld() {
     handLabelEl: $("hand-label"),
     pocketsEl: $("pockets"),
     toastEl: $("toast"),
+    troubleEl: $("trouble-badge"),
     onPocket: (slot) => act({ verb: "stow", slot }),
   });
   const dialogue = createDialogue({
@@ -100,6 +102,7 @@ export async function bootWorld() {
       releasePointer();
     } else if (f.kind === "item") act({ verb: "pickup", target: f.itemId });
     else if (f.kind === "seat") act({ verb: "sit", target: f.id });
+    else if (f.kind === "shelf") openShelf();
     else {
       if (typeof f.onInteract === "function") f.onInteract({ state, player: view, act });
       if (f.dialogue) {
@@ -131,6 +134,8 @@ export async function bootWorld() {
       case "push": return agent && act({ verb: "push", target: agent });
       case "shout": return act({ verb: "shout" });
       case "stand": return act({ verb: "stand" });
+      case "doodle": return act({ verb: "doodle", ...yp() });
+      case "harmonica": return act({ verb: "harmonica" });
       case "pocket1":
       case "pocket2":
       case "pocket3":
@@ -138,7 +143,40 @@ export async function bootWorld() {
       default:
     }
   }
-  const canPlay = () => chrome.started && !chrome.paused && !dialogue.open;
+  // Keepsakes live in this browser; the simulation gets them at the start of every day.
+  const KEEP_KEY = "fundev-keepsakes";
+  const loadKeepsakes = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEEP_KEY) || "[]");
+      return Array.isArray(v) ? v.filter((k) => KEEPSAKES[k]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const saveKeepsakes = (list) => {
+    try {
+      localStorage.setItem(KEEP_KEY, JSON.stringify(list));
+    } catch {
+      // storage full / private mode: they last until you close the tab
+    }
+  };
+  function openShelf() {
+    const c = copyFor(chrome.lang);
+    const owned = life?.play.keepsakes || [];
+    const lines = owned.length
+      ? owned.map((k) => ({ zh: `${KEEPSAKES[k].name.zh} —— ${KEEPSAKES[k].use.zh}`, en: `${KEEPSAKES[k].name.en} — ${KEEPSAKES[k].use.en}` }))
+      : [{ zh: c.shelfEmpty, en: c.shelfEmpty }];
+    dialogue.read({ zh: copyFor("zh").shelfTitle, en: copyFor("en").shelfTitle }, lines, owned.length
+      ? { label: c.shelfClear, confirm: c.shelfConfirm, run: () => {
+          saveKeepsakes([]);
+          sim.clearKeepsakes();
+        } }
+      : null);
+    releasePointer();
+  }
+
+  const canPlay = () => chrome.started && !chrome.paused && !dialogue.open && !pageTurning;
+  let pageTurning = false;
   const input = createInput({
     canvas: dom.canvas,
     joystickEl: dom.joystick,
@@ -200,13 +238,27 @@ export async function bootWorld() {
   const customs = NPCS.filter((n) => n.custom).map((n) => ({ id: n.id, zone: getRole(n.role).zone }));
   chrome.setStatus(chrome.lang === "en" ? "Waking the town…" : "正在唤醒小镇…");
   try {
-    sim = await startSim({ startHour, spawn: { x: view.x, y: view.y, z: view.z }, customs });
+    sim = await startSim({ startHour, spawn: { x: view.x, y: view.y, z: view.z }, customs, keepsakes: loadKeepsakes() });
   } catch (err) {
     console.warn("Simulation unavailable:", err?.message || err);
     chrome.fatal(copyFor(chrome.lang).noSim);
     return;
   }
   if (params.has("pause")) sim.pauseClock(true);
+  // The page turns (midnight or bed): a short flip card while the next day is built.
+  const pageTurnEl = $("page-turn");
+  sim.onNewDay = (day) => {
+    const c = copyFor(chrome.lang);
+    $("page-turn-text").textContent = c.day(day);
+    pageTurnEl.hidden = false;
+    pageTurning = true;
+    dialogue.close();
+    Object.assign(view, { yaw: Math.PI, pitch: -0.05 });
+    setTimeout(() => {
+      pageTurnEl.hidden = true;
+      pageTurning = false;
+    }, 1700);
+  };
   chrome.syncText(renderer.backend);
 
   let lastFrame = null;
@@ -255,6 +307,9 @@ export async function bootWorld() {
 
   // ---- frame loop -----------------------------------------------------------------------------
   let lastTs = performance.now();
+  const splashes = [];
+  const wetEl = $("wet");
+  let lastKeepsakes = "";
   let frames = 0;
   let lastTick = 0;
   let tickMs = 0;
@@ -278,10 +333,27 @@ export async function bootWorld() {
       if (events.length) {
         const talking = dialogue.talkingTo;
         hud.push(events.filter((e) => !(e.type === "bubble" && e.agent === talking)), lang, performance.now());
-        for (const e of events) if (e.type === "fail") hud.toast(c.fail[e.reason] || e.reason);
+        for (const e of events) {
+          if (e.type === "fail") hud.toast(c.fail[e.reason] || e.reason);
+          if (e.type === "keepsake") {
+            const k = KEEPSAKES[e.id];
+            hud.toast(c.keepsakeGot(k ? k.name[lang] || k.name.zh : e.id), 4000);
+          }
+          if (e.type === "splash") splashes.push({ at: e.at, until: performance.now() + 1500 });
+          if (e.type === "bubble" && e.key === "patrolCaught") hud.toast(c.caught, 4000);
+        }
         dialogue.onEvents(events);
       }
       dialogue.sync(life);
+      // Keep the shelf in this browser in step with the simulation.
+      const ks = life.play.keepsakes;
+      if (ks.join() !== lastKeepsakes) {
+        lastKeepsakes = ks.join();
+        saveKeepsakes(ks);
+      }
+      hud.trouble(life.trouble.level, life.trouble.chased, c.trouble[life.trouble.level]);
+      wetEl.hidden = !life.play.wet;
+      if (life.play.riding) hud.toast(c.riding, 600);
     }
     const time = snap ? snap.time : 0;
     const hour = snap ? snap.hour : startHour;
@@ -301,7 +373,7 @@ export async function bootWorld() {
     const interactables = gatherInteractables(state, time, life, snap?.bodyMap || new Map(), view, lang, c);
     focus = canPlay() ? pickFocus(view, interactables, isTouch ? 0.4 : 0.62) : null;
     dom.reticle.classList.toggle("focused", Boolean(focus));
-    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang }) : []);
+    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes }) : []);
 
     const aspect = dom.canvas.width / Math.max(1, dom.canvas.height);
     const env = skyAt(hour);
@@ -316,7 +388,9 @@ export async function bootWorld() {
       renderer,
       staticLayer,
       talkingTo: dialogue.talkingTo,
+      splashes: splashes.filter((s) => s.until > performance.now()),
     });
+    while (splashes.length && splashes[0].until < performance.now()) splashes.shift();
     if (life) {
       hud.update({
         agents: life.agents,

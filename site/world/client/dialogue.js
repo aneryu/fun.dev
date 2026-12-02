@@ -25,6 +25,23 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       stepEl.textContent = current.lines.length > 1 ? `${current.index + 1} / ${current.lines.length}` : "";
       textEl.textContent = line[lang] || line.zh;
       nextBtn.textContent = current.index >= current.lines.length - 1 ? c.close : c.next;
+      // Extra button (e.g. the shelf's "clear"): needs a second click to confirm.
+      if (current.extra) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dialogue-option";
+        btn.textContent = current.armed ? current.extra.confirm : current.extra.label;
+        btn.addEventListener("click", () => {
+          if (!current.armed) {
+            current.armed = true;
+            render();
+            return;
+          }
+          current.extra.run();
+          close();
+        });
+        optionsEl.appendChild(btn);
+      }
       el.hidden = false;
       return;
     }
@@ -65,8 +82,8 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
     get talkingTo() {
       return current?.kind === "talk" ? current.agentId : null;
     },
-    read(speaker, lines) {
-      current = { kind: "read", speaker, lines, index: 0 };
+    read(speaker, lines, extra = null) {
+      current = { kind: "read", speaker, lines, index: 0, extra, armed: false };
       render();
     },
     talk(agentId) {

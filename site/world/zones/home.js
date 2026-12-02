@@ -29,6 +29,8 @@ export const homeZone = {
       { x0: -4.4, x1: -2.45, z0: -9.15, z1: -7.9, yMax: 0.9 },
       // Chair
       { x0: -4.02, x1: -3.38, z0: -7.42, z1: -6.78, yMax: 0.95 },
+      // Bed along the north wall (you wake up beside it)
+      { x0: -8.95, x1: -6.85, z0: -9.78, z1: -8.75, yMax: 0.55 },
       // Bookshelf flush against west inner wall
       { x0: -9.76, x1: -9.14, z0: -8.45, z1: -5.55, yMax: 2.15 },
       // Exterior potted plant beside front door
@@ -46,6 +48,23 @@ export const homeZone = {
 
   interactables(state) {
     return [
+      {
+        id: "home-bed",
+        kind: "act",
+        pos: [-7.9, 0.6, -9.2],
+        radius: 2.2,
+        label: { zh: "睡到明天（翻到下一页）", en: "Sleep till tomorrow (turn the page)" },
+        onInteract(ctx) {
+          ctx.act?.({ verb: "sleep" });
+        },
+      },
+      {
+        id: "home-shelf",
+        kind: "shelf",
+        pos: [-8.5, 1.45, -2.4],
+        radius: 2.2,
+        label: { zh: "看看纪念品架", en: "Look at the keepsake shelf" },
+      },
       {
         id: "home-door",
         kind: "door",
@@ -233,7 +252,14 @@ export const homeZone = {
       d.line([-7.1, 1.82, pz + 0.015], [-5.5, 1.82, pz + 0.015], { width: 0.55 });
       d.disc([-6.0, 2.15, pz + 0.02], 0.14, sunFill);
 
-      // House number plaque outside the door
+      // Bed: frame, mattress, pillow and a folded blanket
+    d.box({ at: [-7.9, 0, -9.265], size: [2.1, 0.32, 1.03], fill: tint(PALETTE.terracotta, 0.5, paper) }, { width: 0.75 });
+    d.box({ at: [-7.9, 0.32, -9.265], size: [2.0, 0.16, 0.95], fill: paper }, { width: 0.7 });
+    d.box({ at: [-8.65, 0.48, -9.265], size: [0.42, 0.1, 0.7], fill: tint(PALETTE.blue, 0.2, paper) }, { width: 0.55 });
+    d.box({ at: [-7.4, 0.48, -9.265], size: [0.9, 0.08, 0.97], fill: tint(PALETTE.yellow, 0.55, paper) }, { width: 0.55 });
+    // Keepsake shelf on the front wall, left of the door (things on it are drawn live)
+    for (const sy of [1.2, 1.6]) d.box({ at: [-8.5, sy, -2.35], size: [1.8, 0.04, 0.26], fill: tint(PALETTE.terracotta, 0.45, paper) }, { width: 0.6 });
+    // House number plaque outside the door
       d.box({ at: [-4.6, 1.55, z1 + 0.04], size: [0.45, 0.3, 0.06], fill: sunFill }, { width: 0.65 });
     }
     void t;

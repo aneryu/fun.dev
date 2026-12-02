@@ -13,6 +13,7 @@ export function installActions(L) {
     L.events.push({ type: "fail", reason });
     return false;
   };
+  L.fail = fail;
 
   // Horizontal reach + facing + no wall between you and (x, z).
   const reachable = (x, z, r = REACH) => {
@@ -83,6 +84,7 @@ export function installActions(L) {
     const vel = speed > 0 ? [fx * speed, fy * speed + 2.0, fz * speed] : [0, 0, 0];
     L.dropItem(item, at, vel);
     if (speed > 4) L.flying.set(itemId, { until: sim.tick + 120, hit: new Set() });
+    item.thrownBy = speed > 0 ? "player" : null;
   }
 
   function stow(slot) {
@@ -137,6 +139,7 @@ export function installActions(L) {
     const p = L.playerPos();
     L.events.push({ type: "sound", name: "shout", at: [p.x, p.z] });
     L.onShout(p, SHOUT_RANGE);
+    if (L.hour() >= 22) L.offence("noise", p.x, p.z, 1, { noise: SHOUT_RANGE });
   }
 
   // ---- places -----------------------------------------------------------------------------------
@@ -147,6 +150,10 @@ export function installActions(L) {
     const milo = L.agent("barista-milo");
     const minding = milo.goal?.activity === "work" && !milo.errand && Math.hypot(milo.x - PLACES.cafeCounter.at[0], milo.z - PLACES.cafeCounter.at[1]) < 0.8;
     if (!minding) return fail("nobodyAtCounter");
+    if (L.trouble.level >= 3) {
+      reply(milo.id, "miloWontServe");
+      return false;
+    }
     return milo;
   }
 
@@ -196,6 +203,7 @@ export function installActions(L) {
   // Your front door (the only door in town that closes).
   function door() {
     if (!reachable(-6.0, -2.0, REACH + 0.6)) return;
+    if (sim.state.homeDoorLocked) return fail("locked");
     sim.state.homeDoorOpen = !sim.state.homeDoorOpen;
   }
 
@@ -243,6 +251,11 @@ export function installActions(L) {
       case "door": return door();
       case "sit": return sit(msg.target);
       case "stand": return stand();
+      case "sleep": return L.sleepInBed();
+      case "rideBus": return L.rideBus();
+      case "doodle": return L.doodle(msg.yaw);
+      case "harmonica": return L.playHarmonica();
+      case "fillBalloon": return L.fillBalloon();
       default:
     }
   };

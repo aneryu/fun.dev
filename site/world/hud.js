@@ -8,7 +8,7 @@ const BUBBLE_MS = 5200;
 const BUBBLE_RANGE = 16; // m: beyond hearing you still see "…"
 const EMOTE_RANGE = 28;
 
-export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, onPocket }) {
+export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, troubleEl, onPocket }) {
   const bubbles = new Map(); // agentId -> { el, text, until }
   const emotes = new Map(); // agentId -> el
   let lastCoins = null;
@@ -37,16 +37,29 @@ export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, 
   }
 
   let toastTimer = 0;
+  let troubleKey = "";
   return {
+    // Trouble: 1–3 whistles while it lasts, shaking while Gu is chasing you.
+    trouble(level, chased, label) {
+      if (!troubleEl) return;
+      const k = `${level}:${chased}`;
+      if (k === troubleKey) return;
+      troubleKey = k;
+      troubleEl.hidden = level === 0;
+      troubleEl.textContent = "◆".repeat(level);
+      troubleEl.title = label;
+      troubleEl.setAttribute("aria-label", label);
+      troubleEl.classList.toggle("chased", chased);
+    },
     // A short line at the bottom when an action can't be done (and why).
-    toast(text) {
+    toast(text, ms = 1800) {
       if (!toastEl) return;
       toastEl.textContent = text;
       toastEl.hidden = false;
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toastEl.hidden = true;
-      }, 1800);
+      }, ms);
     },
 
     // events: from snapshots (bubble / reply / emote ...)

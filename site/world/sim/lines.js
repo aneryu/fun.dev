@@ -80,6 +80,22 @@ export const LINES = {
   "visitor:barista-milo": L("「欢迎！要不要尝尝新豆子？」", "\"Welcome! Want to try the new beans?\"", { emote: "♪" }),
   "visitor:painter-lin": L("「别看！还没画好！」", "\"Don't look! It's not finished!\"", { emote: "!" }),
 
+  // ---- P3: trouble, patrol, keepsakes, play ----
+  sawThat: L("「喂！你在干什么！」", "\"Hey! What do you think you're doing!\"", { emote: "!" }),
+  noiseComplaint: L("「大半夜的，安静点！」", "\"It's the middle of the night — keep it down!\"", { emote: "💢" }),
+  patrolComing: L("（远处一声哨响）「哔——！谁在捣乱？」", "(a whistle in the distance) \"Phweeet! Who's making trouble?\"", { emote: "!" }),
+  patrolStop: L("「站住！」", "\"Stop right there!\"", { emote: "!" }),
+  patrolCaught: L("「抓到了。回家待着去，今天别出来了。」", "\"Got you. Home you go — and stay in for today.\"", { emote: "!" }),
+  patrolGivesUp: L("「……跑哪去了。算了。」", "\"…Where'd they go. Never mind.\"", { emote: "?" }),
+  miloWontServe: L("「今天不卖给你。」", "\"Not serving you today.\"", { emote: "💢" }),
+  songAboard: L("「上来吧，坐稳了。」", "\"Hop on, hold tight.\"", { emote: "♪" }),
+  linLovesDoodle: L("「哇，画得不错嘛！」", "\"Ooh, not bad at all!\"", { emote: "♪" }),
+  throwBack: L("「看招！」", "\"Take that!\"", { emote: "!" }),
+  "keepsake:pass": L("「这张月票送你，想坐车随时上来。」", "\"Have this pass — hop on any time.\"", { emote: "♪" }),
+  "keepsake:postcard": L("「到了海边给你寄明信片！」", "\"I'll send you a postcard from the sea!\"", { emote: "♪" }),
+  "keepsake:brush": L("「这支画笔给你，去画点什么吧！」", "\"Take this brush — go paint something!\"", { emote: "♪" }),
+  "keepsake:harmonica": L("「这把旧口琴送你，我还有一把。」", "\"Have my old harmonica — I've got another.\"", { emote: "♪" }),
+
   // ---- topic replies (§7) ----
   "topic:*:milo-coffee": L("「宋师傅的咖啡？跟我有什么关系。」", "\"Mr. Song's coffee? Not my business.\""),
   "topic:barista-milo:milo-coffee": L("「你也知道啦？他每天都来不及喝。」", "\"You know too? He never makes it in time.\""),

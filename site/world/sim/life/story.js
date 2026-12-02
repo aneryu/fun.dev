@@ -195,6 +195,7 @@ export function installStory(L) {
     const painting = lin.goal?.activity === "paint" && Math.hypot(lin.x - PLACES.easel.at[0], lin.z - PLACES.easel.at[1]) < 1.5;
     if (onBank && painting && hour >= 9 && hour <= 14.5 && !L.flags.C) {
       L.flags.C = true;
+      L.award("brush");
       duck.until = hour + 0.5;
       L.say("painter-lin", "linDuckPoses");
       L.player.coins += 3;
@@ -207,6 +208,7 @@ export function installStory(L) {
   L.chainA = () => {
     if (L.flags.A) return;
     L.flags.A = true;
+    L.award("pass");
     delete L.busPlan[14];
     L.busPlan[19] = { departDelay: 66 };
     L.busPlan[20] = { cancel: true };
@@ -221,6 +223,7 @@ export function installStory(L) {
   L.chainB = (g) => {
     if (L.flags.B) return;
     L.flags.B = true;
+    L.award("postcard");
     L.player.coins += 5;
     L.say("gloomy", "gloomyHoliday");
     L.emote("gloomy", "♪", 600);
@@ -237,6 +240,7 @@ export function installStory(L) {
   L.chainD = () => {
     if (L.flags.D) return;
     L.flags.D = true;
+    L.award("harmonica");
     L.player.coins += 5;
     const z = L.agent("courier-zip");
     const hour = L.hour();

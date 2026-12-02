@@ -53,8 +53,13 @@ export function installDuck(L) {
     switch (duck.mode) {
       case "swim": {
         const t = L.sim.time();
-        const tx = L.gloomyFeeding ? -15.6 : -18 + Math.cos(t * 0.15) * 1.6;
-        const tz = L.gloomyFeeding ? -11.0 : -11.5 + Math.sin(t * 0.15) * 1.2;
+        // Listening to the harmonica: paddle to the bank nearest you.
+        const listen = duck.listenUntil > hour;
+        const pp = L.playerPos();
+        const lx = Math.min(POND.x1 - 0.3, Math.max(POND.x0 + 0.3, pp.x));
+        const lz = Math.min(POND.z1 - 0.3, Math.max(POND.z0 + 0.3, pp.z));
+        const tx = listen ? lx : L.gloomyFeeding ? -15.6 : -18 + Math.cos(t * 0.15) * 1.6;
+        const tz = listen ? lz : L.gloomyFeeding ? -11.0 : -11.5 + Math.sin(t * 0.15) * 1.2;
         move(tx, tz, 0.5, dt);
         break;
       }

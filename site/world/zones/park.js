@@ -3,6 +3,7 @@
 
 import { PALETTE, surface, tint } from "../palette.js";
 import { drawNaturalTree, drawSlattedBench, drawSwanLamp } from "../props.js";
+import { WATER_TAP } from "../sim/town.js";
 
 const TREES = [
   { x: -13.2, z: -4.2, h: 3.8, r: 1.15, crown: tint(PALETTE.yellow, 0.5) },
@@ -23,6 +24,8 @@ export const parkZone = {
       { x0: -21.2, x1: -14.8, z0: -14.2, z1: -8.8, yMax: 2.0 },
       // Tree trunks
       ...TREES.map((tr) => ({ x0: tr.x - 0.35, x1: tr.x + 0.35, z0: tr.z - 0.35, z1: tr.z + 0.35, yMax: tr.h })),
+      // Water tap (fill water balloons here)
+      { x0: WATER_TAP.at[0] - 0.15, x1: WATER_TAP.at[0] + 0.15, z0: WATER_TAP.at[1] - 0.15, z1: WATER_TAP.at[1] + 0.15, yMax: 1.0 },
       // Park streetlamp
       { x0: -15.8, x1: -15.4, z0: -6.0, z1: -5.6, yMax: 4.6 },
       // Two park benches
@@ -37,6 +40,16 @@ export const parkZone = {
 
   interactables() {
     return [
+      {
+        id: "park-tap",
+        kind: "act",
+        pos: [WATER_TAP.at[0], 0.9, WATER_TAP.at[1]],
+        radius: 2.0,
+        label: { zh: "灌一个水气球", en: "Fill a water balloon" },
+        onInteract(ctx) {
+          ctx.act?.({ verb: "fillBalloon" });
+        },
+      },
       {
         id: "park-bench-south",
         kind: "seat",
@@ -111,6 +124,16 @@ export const parkZone = {
         const rr = 0.35 + ((t * 0.35) % 0.8);
         d.stroke(d.ringPoints([dx, 0.02, dz], rr, [1, 0, 0], [0, 0, 1], 18), { width: 0.5, alpha: Math.max(0.1, 0.65 - rr * 0.45) });
       }
+    }
+
+    if (S) {
+      // Water tap on a little post, with a bucket of balloons
+      const [tx, tz] = WATER_TAP.at;
+      d.tube([tx, 0, tz], 0.07, [tx, 0.9, tz], 0.06, { fill: tint(PALETTE.blue, 0.6, paper) }, { width: 0.7 });
+      d.stroke([[tx, 0.85, tz], [tx + 0.16, 0.9, tz], [tx + 0.18, 0.8, tz]], { width: 0.8 });
+      d.ball([tx, 0.95, tz], 0.05, { fill: PALETTE.orange }, { width: 0.5 });
+      d.tube([tx + 0.4, 0, tz + 0.1], 0.16, [tx + 0.4, 0.3, tz + 0.1], 0.19, { fill: PALETTE.yellow }, { width: 0.6 });
+      for (const [bx, bz, c] of [[0.35, 0.05, PALETTE.blue], [0.46, 0.14, PALETTE.orange], [0.38, 0.17, PALETTE.softGreen]]) d.ball([tx + bx, 0.33, tz + bz], 0.07, { fill: c }, { width: 0.45 });
     }
 
     if (S) {

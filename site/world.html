@@ -23,6 +23,7 @@
           <div id="zone-badge" class="zone-badge" aria-live="polite">你的小屋</div>
           <div id="clock-badge" class="zone-badge clock-badge" aria-label="Town time">--:--</div>
           <div id="coin-badge" class="zone-badge coin-badge" aria-label="Town coins" hidden>● 0</div>
+          <div id="trouble-badge" class="zone-badge trouble-badge" role="status" hidden></div>
         </div>
         <div class="controls-bar">
           <a id="assets-link" class="btn solid nav-link" href="/assets">资产库</a>
@@ -50,6 +51,8 @@
 
       <div id="bubbles" class="bubbles" aria-live="polite"></div>
       <div id="toast" class="toast" role="status" hidden></div>
+      <div id="wet" class="wet-overlay" aria-hidden="true" hidden></div>
+      <div id="page-turn" class="page-turn" role="status" hidden><div class="page-sheet"><span id="page-turn-text"></span></div></div>
       <div id="rotate-hint" class="rotate-hint" role="status" hidden>
         <span class="rotate-icon" aria-hidden="true">⟲</span>
         <span id="rotate-text">横过来玩更舒服</span>

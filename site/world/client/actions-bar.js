@@ -4,7 +4,7 @@
 import { itemName } from "../items-view.js";
 
 // -> [{ id, key, label, hold? }] in display order.
-export function availableActions({ focus, hand, seated, copy, lang }) {
+export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [] }) {
   const a = copy.actions;
   const out = [];
   if (seated) out.push({ id: "stand", key: "Space", label: a.stand });
@@ -23,6 +23,9 @@ export function availableActions({ focus, hand, seated, copy, lang }) {
     out.push({ id: "drop", key: "Q", label: a.drop });
     out.push({ id: "throw", key: "F", label: a.throw, hold: true });
   }
+  // Keepsake abilities are always at hand once you have them.
+  if (!seated && keepsakes.includes("brush")) out.push({ id: "doodle", key: "B", label: a.doodle });
+  if (keepsakes.includes("harmonica")) out.push({ id: "harmonica", key: "H", label: a.harmonica });
   return out;
 }
 
