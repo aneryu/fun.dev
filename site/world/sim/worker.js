@@ -6,6 +6,7 @@
 //   { type: "setHour", hour }                      (debug: jumps the clock)
 //   { type: "state", patch }                       (door open/closed etc. until P2 moves it here)
 //   { type: "pauseClock", paused }                 (debug: freeze the town clock, physics runs)
+//   { type: "act", verb, target?, topic?, ... }    (player actions: pickup/drop/throw/give/say/…)
 // Worker → page: { type: "snap", snapshot } at the tick rate, batched per real-time frame.
 
 import { createSim, TICK_DT } from "./core.js";
@@ -56,6 +57,7 @@ onmessage = (e) => {
   if (msg.type === "input") Object.assign(sim.input, msg.input);
   else if (msg.type === "teleport") sim.physics.teleportPlayer(msg.x, msg.y, msg.z);
   else if (msg.type === "state") Object.assign(sim.state, msg.patch);
+  else if (msg.type === "act") sim.act(msg);
   else if (msg.type === "setHour") {
     // Debug scrubber: shift the start so the clock reads `hour` now (no replay).
     sim.startHour = sim.startHour + (msg.hour - sim.hour());

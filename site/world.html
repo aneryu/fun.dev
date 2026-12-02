@@ -17,6 +17,7 @@
           <a class="wordmark" href="/">fun.dev</a>
           <div id="zone-badge" class="zone-badge" aria-live="polite">你的小屋</div>
           <div id="clock-badge" class="zone-badge clock-badge" aria-label="Town time">--:--</div>
+          <div id="coin-badge" class="zone-badge coin-badge" aria-label="Town coins" hidden>● 0</div>
         </div>
         <div class="controls-bar">
           <a id="assets-link" class="btn solid nav-link" href="/assets">资产库</a>
@@ -38,11 +39,17 @@
           <span id="dialogue-step" class="dialogue-step"></span>
         </div>
         <p id="dialogue-text" class="dialogue-text"></p>
+        <div id="dialogue-options" class="dialogue-options"></div>
         <div class="dialogue-actions">
           <button id="dialogue-next" class="btn primary" type="button">继续</button>
         </div>
       </section>
 
+      <div id="bubbles" class="bubbles" aria-live="polite"></div>
+      <div id="hand" class="hand-bar">
+        <span id="hand-label" class="hand-label" hidden></span>
+        <div id="pockets" class="pockets"></div>
+      </div>
       <div id="hint-strip" class="hint-strip"></div>
       <input id="time-scrub" class="time-scrub" type="range" min="6" max="23.99" step="0.01" aria-label="Town time (dev)" hidden />
     </div>
@@ -53,6 +60,8 @@
       </div>
       <div class="touch-actions">
         <button id="touch-act" class="touch-btn" type="button">交互</button>
+        <button id="touch-throw" class="touch-btn secondary" type="button" hidden>扔</button>
+        <button id="touch-shout" class="touch-btn secondary small" type="button">喊</button>
         <button id="touch-jump" class="touch-btn secondary" type="button">跳跃</button>
       </div>
     </div>

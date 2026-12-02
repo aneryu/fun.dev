@@ -14,9 +14,12 @@ import { cameraFromPlayer, createPlayer, findFocusedInteractable, stepPlayer } f
 import { collectWorldGeometry, drawWorld, zoneAt } from "./zones/index.js";
 import { StaticLayer } from "./static-layer.js";
 import { startSim } from "./sim-client.js";
-import { CRATES } from "./sim/core.js";
 import { drawCrate } from "./props.js";
-import { drawNpcs, npcColliders, npcInteractables } from "./npcs.js";
+import { NPC_BY_ID, drawAgents, drawNpcs, npcColliders, npcInteractables } from "./npcs.js";
+import { createHud } from "./hud.js";
+import { TOPICS } from "./sim/lines.js";
+import { drawItem, itemName, yawOfQuat } from "./items-view.js";
+import { houseAt } from "./houses.js";
 
 const UI_COPY = {
   zh: {
@@ -30,6 +33,17 @@ const UI_COPY = {
     keyJump: "Space / Shift：跳跃 / 快走",
     hint: "WASD 移动 · 鼠标环顾 · E 交互 · Space 跳跃 · Esc 释放鼠标",
     sitHint: "已坐下 · 按 WASD 或 Space 起身",
+    lifeHint: "E 交互 · Q 放下 · 按住 F 扔 · R 推 · V 喊 · G 递给 · 1-3 口袋",
+    talkTo: (n) => `和「${n}」说话`,
+    pickUp: (n) => `拿起${n}`,
+    takeFromBoard: "从布告栏取下钥匙",
+    give: (n) => `把${n}递给他`,
+    say: "说：",
+    bye: "再见",
+    throwBtn: "扔",
+    shoutBtn: "喊",
+    switchLight: "开关灯",
+    push: "推他一下",
     next: "继续",
     close: "关闭",
     help: "?",
@@ -49,6 +63,17 @@ const UI_COPY = {
     keyJump: "Space / Shift: Jump / Brisk",
     hint: "WASD Move · Mouse Look · E Interact · Space Jump · Esc Unlock",
     sitHint: "Seated · Press WASD or Space to stand",
+    lifeHint: "E interact · Q drop · hold F throw · R push · V shout · G give · 1-3 pockets",
+    talkTo: (n) => `Talk to ${n}`,
+    pickUp: (n) => `Pick up ${n}`,
+    takeFromBoard: "Take the keys off the board",
+    give: (n) => `Give them the ${n}`,
+    say: "Say: ",
+    bye: "Bye",
+    throwBtn: "Throw",
+    shoutBtn: "Shout",
+    switchLight: "Light switch",
+    push: "Give them a shove",
     next: "Next",
     close: "Close",
     help: "?",
@@ -168,6 +193,9 @@ export async function bootWorld() {
   const joystickKnobEl = document.getElementById("joystick-knob");
   const touchActBtn = document.getElementById("touch-act");
   const touchJumpBtn = document.getElementById("touch-jump");
+  const touchThrowBtn = document.getElementById("touch-throw");
+  const touchShoutBtn = document.getElementById("touch-shout");
+  const dialogueOptionsEl = document.getElementById("dialogue-options");
 
   let lang = localStorage.getItem("fundev-lang") || detectLocale();
   let started = false;
@@ -186,7 +214,13 @@ export async function bootWorld() {
   // Static scenery: drawn once, cached per 25 m chunk, only culled per frame.
   const staticLayer = new StaticLayer(WORLD_LOOK, (d) => drawWorld(d, 0, state, null), { realShadows: renderer.realShadows });
 
-  let activeDialogue = null; // { speaker, lines, index, npcId? }
+  // Simulation handle (worker) and the latest town-life view from it; declared up front because
+  // input handlers can fire while the worker is still starting.
+  let simClient = null;
+  let lifeView = null;
+  const act = (msg) => simClient?.act(msg);
+
+  let activeDialogue = null; // { speaker, lines, index, npcId? } or { sim: true, agentId, text }
   let focusedItem = null;
   const keys = new Set();
   const touchMove = { forward: 0, right: 0, jump: false, sprint: false };
@@ -204,6 +238,8 @@ export async function bootWorld() {
     helpBtn.textContent = c.help;
     touchActBtn.textContent = c.act;
     touchJumpBtn.textContent = c.jump;
+    touchThrowBtn.textContent = c.throwBtn;
+    touchShoutBtn.textContent = c.shoutBtn;
     if (activeDialogue) renderDialogue();
   }
 
@@ -226,6 +262,38 @@ export async function bootWorld() {
       return;
     }
     const c = UI_COPY[lang] || UI_COPY.zh;
+    dialogueOptionsEl.textContent = "";
+    if (activeDialogue.sim) {
+      // Talking to a resident: what they just said, plus today's topics and what's in your hand.
+      const npc = NPC_BY_ID.get(activeDialogue.agentId);
+      dialogueSpeakerEl.textContent = npc?.dialogue?.speaker?.[lang] || npc?.character?.name?.[lang] || activeDialogue.agentId;
+      dialogueStepEl.textContent = "";
+      dialogueTextEl.textContent = activeDialogue.text ? activeDialogue.text[lang] || activeDialogue.text.zh : "…";
+      const option = (label, cls, fn) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `dialogue-option ${cls}`;
+        btn.textContent = label;
+        btn.addEventListener("click", fn);
+        dialogueOptionsEl.appendChild(btn);
+      };
+      const lp = lifeView?.player;
+      if (lp?.hand) {
+        option(c.give(itemName(lp.hand.kind, lang)), "give", () => {
+          act({ verb: "give", target: activeDialogue.agentId });
+        });
+      }
+      option(c.push, "", () => {
+        act({ verb: "push", target: activeDialogue.agentId });
+      });
+      for (const t of lp?.topics || []) {
+        const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
+        option(c.say + label, "", () => act({ verb: "say", target: activeDialogue.agentId, topic: t }));
+      }
+      dialogueNextBtn.textContent = c.bye;
+      dialogueEl.hidden = false;
+      return;
+    }
     const line = activeDialogue.lines[activeDialogue.index];
     dialogueSpeakerEl.textContent = activeDialogue.speaker[lang] || activeDialogue.speaker.zh;
     dialogueStepEl.textContent = `${activeDialogue.index + 1} / ${activeDialogue.lines.length}`;
@@ -237,6 +305,12 @@ export async function bootWorld() {
 
   function advanceDialogue() {
     if (!activeDialogue) return;
+    if (activeDialogue.sim) {
+      activeDialogue = null;
+      dialogueEl.hidden = true;
+      dialogueOptionsEl.textContent = "";
+      return;
+    }
     if (activeDialogue.index < activeDialogue.lines.length - 1) {
       activeDialogue.index += 1;
       renderDialogue();
@@ -252,6 +326,17 @@ export async function bootWorld() {
       return;
     }
     if (!focusedItem) return;
+    if (focusedItem.kind === "agent") {
+      activeDialogue = { sim: true, agentId: focusedItem.npcId, text: null };
+      act({ verb: "talk", target: focusedItem.npcId });
+      if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+      renderDialogue();
+      return;
+    }
+    if (focusedItem.kind === "item") {
+      act({ verb: "pickup", target: focusedItem.itemId });
+      return;
+    }
     if (focusedItem.kind === "seat" && focusedItem.seat) {
       player.sitting = { id: focusedItem.id, ...focusedItem.seat };
       player.x = focusedItem.seat.x;
@@ -263,7 +348,7 @@ export async function bootWorld() {
       return;
     }
     if (typeof focusedItem.onInteract === "function") {
-      focusedItem.onInteract({ state, player });
+      focusedItem.onInteract({ state, player, act });
       simClient?.setState({ homeDoorOpen: state.homeDoorOpen });
     }
     if (focusedItem.dialogue) {
@@ -276,7 +361,7 @@ export async function bootWorld() {
     started = true;
     overlayEl.hidden = true;
     if (!isTouch) {
-      canvas.requestPointerLock?.();
+      canvas.requestPointerLock?.()?.catch?.(() => {});
     } else {
       touchControlsEl.classList.add("active");
     }
@@ -308,6 +393,18 @@ export async function bootWorld() {
       }
       return;
     }
+    if (simClient && started && overlayEl.hidden && !activeDialogue && !e.repeat) {
+      const target = focusedItem?.kind === "agent" ? focusedItem.npcId : null;
+      if (e.code === "KeyQ") return act({ verb: "drop", yaw: player.yaw, pitch: player.pitch });
+      if (e.code === "KeyF") {
+        throwCharge = performance.now();
+        return;
+      }
+      if (e.code === "KeyR" && target) return act({ verb: "push", target });
+      if (e.code === "KeyG" && target) return act({ verb: "give", target });
+      if (e.code === "KeyV") return act({ verb: "shout" });
+      if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") return act({ verb: "stow", slot: Number(e.code.slice(-1)) - 1 });
+    }
     if (e.code === "KeyE" || (e.code === "Enter" && activeDialogue)) {
       if (started && overlayEl.hidden) {
         e.preventDefault();
@@ -320,6 +417,31 @@ export async function bootWorld() {
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+    if (e.code === "KeyF" && throwCharge !== null) releaseThrow();
+  });
+
+  // Throwing: hold to wind up (up to 1 s), release to throw; a quick tap tosses gently.
+  let throwCharge = null;
+  function releaseThrow() {
+    const charge = Math.min(1, (performance.now() - throwCharge) / 1000);
+    throwCharge = null;
+    touchThrowBtn.classList.remove("charging");
+    act({ verb: "throw", charge, yaw: player.yaw, pitch: player.pitch });
+  }
+  touchThrowBtn.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    throwCharge = performance.now();
+    touchThrowBtn.classList.add("charging");
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
+    touchThrowBtn.addEventListener(ev, () => {
+      if (throwCharge !== null) releaseThrow();
+    });
+  }
+  touchShoutBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    act({ verb: "shout" });
   });
 
   // Mouse look (Pointer Lock + drag fallback)
@@ -374,7 +496,7 @@ export async function bootWorld() {
         return;
       }
       mouseDrag = [e.clientX, e.clientY];
-      if (!isTouch) canvas.requestPointerLock?.();
+      if (!isTouch) canvas.requestPointerLock?.()?.catch?.(() => {});
       return;
     }
     e.preventDefault();
@@ -527,7 +649,6 @@ export async function bootWorld() {
   }
   // Simulation worker (Jolt physics + town clock). Falls back to the old in-page controller if
   // workers or WebAssembly are unavailable.
-  let simClient = null;
   statusEl.textContent = lang === "en" ? "Waking the town…" : "正在唤醒小镇…";
   try {
     simClient = await startSim({ startHour: townHour, spawn: { x: player.x, y: player.y, z: player.z } });
@@ -554,6 +675,49 @@ export async function bootWorld() {
   };
   Object.defineProperty(window.__WORLD__, "hour", { get: () => townHour });
 
+  const hud = createHud({
+    bubblesEl: document.getElementById("bubbles"),
+    coinEl: document.getElementById("coin-badge"),
+    handLabelEl: document.getElementById("hand-label"),
+    pocketsEl: document.getElementById("pockets"),
+    onPocket: (slot) => act({ verb: "stow", slot }),
+  });
+
+  const CRATE_SIZES = { "crate-1": [0.7, 0.7, 0.7], "crate-2": [0.6, 0.6, 0.6], "crate-3": [0.6, 0.6, 0.6], "crate-4": [0.5, 0.5, 0.5] };
+
+  // Loose bodies (crates, dropped/thrown items), items carried by residents, and the one in your
+  // hand (first-person, lower right).
+  function drawLifeProps(d, snap, life) {
+    for (const [id, b] of snap.bodyMap) {
+      if (CRATE_SIZES[id]) drawCrate(d, [b[0], b[1], b[2]], [b[3], b[4], b[5], b[6]], CRATE_SIZES[id]);
+    }
+    const agents = new Map(life.agents.map((a) => [a.id, a]));
+    for (const it of life.items) {
+      if (!it.holder) {
+        const b = snap.bodyMap.get(it.id);
+        if (b) drawItem(d, it.kind, [b[0], b[1], b[2]], yawOfQuat(b[3], b[4], b[5], b[6]));
+        continue;
+      }
+      if (it.holder === "board" && it.kind === "keys") {
+        drawItem(d, "keys", [3.9, 1.12, -3.96], 0, 1.4);
+        continue;
+      }
+      const a = agents.get(it.holder);
+      if (a && a.mode !== "hidden" && a.holding === it.kind) {
+        const fx = Math.sin(a.yaw);
+        const fz = Math.cos(a.yaw);
+        const hy = a.mode === "sit" ? 0.75 : 0.95;
+        drawItem(d, it.kind, [a.x + fx * 0.3 - fz * 0.2, a.y + hy, a.z + fz * 0.3 + fx * 0.2], a.yaw, 1);
+      }
+    }
+    const hand = life.player.hand;
+    if (hand && !player.sitting) {
+      const cam = d.camera;
+      const p = cam.eye.map((v, i) => v + cam.forward[i] * 0.55 + cam.right[i] * 0.26 - cam.up[i] * 0.24);
+      drawItem(d, hand.kind, p, player.yaw + 0.4, 1.2);
+    }
+  }
+
   function tick(ts) {
     const rawDt = (ts - lastTs) / 1000;
     const dt = Math.min(rawDt, 0.05);
@@ -571,9 +735,48 @@ export async function bootWorld() {
     if (scrubEl && !scrubEl.hidden && document.activeElement !== scrubEl) scrubEl.value = String(townHour);
     const env = skyAt(townHour);
 
+    // Town life from the simulation: feed zones (bus, duck, board, café) and the HUD.
+    lifeView = snap?.life || null;
+    const simIds = lifeView ? new Set(lifeView.agents.map((a) => a.id)) : null;
+    if (lifeView) {
+      state.bus = lifeView.bus;
+      state.duck = lifeView.duck;
+      state.board = lifeView.board;
+      state.cafeOpen = lifeView.cafeOpen;
+      state.beretOnBus = lifeView.items.some((i) => i.id === "beret" && i.holder === "busRoof");
+      const events = simClient.drainEvents();
+      if (events.length) {
+        hud.push(events, lang, performance.now());
+        if (activeDialogue?.sim) {
+          for (const e of events) {
+            if (e.type === "bubble" && e.agent === activeDialogue.agentId) activeDialogue.text = { zh: e.zh, en: e.en };
+          }
+          renderDialogue();
+        }
+      }
+    }
+
     const { colliders, floors, interactables } = collectWorldGeometry(state, worldTime);
-    const allColliders = [...colliders, ...npcColliders(worldTime, activeDialogue?.npcId)];
-    const allInteractables = [...interactables, ...npcInteractables(worldTime, player, activeDialogue?.npcId)];
+    const allColliders = [...colliders, ...npcColliders(worldTime, activeDialogue?.npcId, simIds)];
+    const allInteractables = [...interactables, ...npcInteractables(worldTime, player, activeDialogue?.npcId, simIds)];
+    if (lifeView) {
+      const c = UI_COPY[lang] || UI_COPY.zh;
+      for (const a of lifeView.agents) {
+        if (a.mode === "hidden") continue;
+        const npc = NPC_BY_ID.get(a.id);
+        const name = npc?.character?.name?.[lang] || npc?.character?.name?.zh || a.id;
+        allInteractables.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, pos: [a.x, a.y + (a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.1, label: { zh: c.talkTo(name), en: c.talkTo(name) } });
+      }
+      for (const it of lifeView.items) {
+        const b = !it.holder && snap.bodyMap.get(it.id);
+        if (b) {
+          const n = itemName(it.kind, lang);
+          allInteractables.push({ id: `item-${it.id}`, kind: "item", itemId: it.id, pos: [b[0], b[1], b[2]], radius: 2.5, label: { zh: c.pickUp(n), en: c.pickUp(n) } });
+        } else if (it.holder === "board") {
+          allInteractables.push({ id: "item-board-keys", kind: "item", itemId: it.id, pos: [3.9, 1.2, -3.95], radius: 2.6, label: { zh: c.takeFromBoard, en: c.takeFromBoard } });
+        }
+      }
+    }
 
     if (started && overlayEl.hidden && !activeDialogue) {
       const forward =
@@ -615,9 +818,12 @@ export async function bootWorld() {
 
     // Update zone badge & interaction focus
     const curZone = zoneAt(player.x, player.z);
-    zoneEl.textContent = curZone.name[lang] || curZone.name.zh;
+    const inHouse = houseAt(player.x, player.z);
+    const houseOwner = inHouse ? NPC_BY_ID.get(inHouse.resident)?.character?.name : null;
+    const zoneText = houseOwner ? (lang === "en" ? `${houseOwner.en}'s place` : `${houseOwner.zh}家`) : curZone.name[lang] || curZone.name.zh;
+    if (zoneEl.textContent !== zoneText) zoneEl.textContent = zoneText;
     const c = UI_COPY[lang] || UI_COPY.zh;
-    hintStripEl.textContent = player.sitting ? c.sitHint : c.hint;
+    hintStripEl.textContent = player.sitting ? c.sitHint : simClient ? c.lifeHint : c.hint;
 
     focusedItem = started && overlayEl.hidden && !activeDialogue ? findFocusedInteractable(player, allInteractables, isTouch ? 0.4 : 0.62) : null;
     reticleEl.classList.toggle("focused", Boolean(focusedItem));
@@ -641,18 +847,28 @@ export async function bootWorld() {
     const drawing = new WorldDrawing(WORLD_LOOK, cam, worldTime, env, { realShadows: renderer.realShadows, shadowSize: renderer.shadowSize });
     drawing.part = "dynamic";
     drawWorld(drawing, worldTime, state, player);
-    drawNpcs(drawing, worldTime, player, activeDialogue?.npcId);
-    if (snap) {
-      // Loose physics props, interpolated between the last two worker ticks.
-      const a = snap.alpha;
-      CRATES.forEach((crate, i) => {
-        const o = i * 7;
-        const p0 = snap.prevBodies;
-        const p1 = snap.bodies;
-        if (!p1 || p1.length < o + 7) return;
-        const lerp = (k) => (p0 && p0.length >= o + 7 ? p0[o + k] + (p1[o + k] - p0[o + k]) * a : p1[o + k]);
-        drawCrate(drawing, [lerp(0), lerp(1), lerp(2)], [lerp(3), lerp(4), lerp(5), lerp(6)], crate.size);
+    drawing.houseLights = lifeView?.houses;
+    drawing.drawItem = (kind, pos, yaw) => drawItem(drawing, kind, pos, yaw);
+    drawNpcs(drawing, worldTime, player, activeDialogue?.npcId, simIds);
+    if (lifeView) {
+      drawAgents(drawing, lifeView.agents, worldTime, player, activeDialogue?.sim ? activeDialogue.agentId : null);
+      drawLifeProps(drawing, snap, lifeView);
+    }
+
+    if (lifeView) {
+      hud.update({
+        agents: lifeView.agents,
+        camera: cam,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        lang,
+        now: performance.now(),
+        player,
+        coins: lifeView.player.coins,
+        hand: lifeView.player.hand,
+        pockets: lifeView.player.pockets,
       });
+      touchThrowBtn.hidden = !lifeView.player.hand;
     }
 
     lastFrame = drawing.frame();

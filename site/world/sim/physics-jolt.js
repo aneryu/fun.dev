@@ -106,8 +106,8 @@ export function createJoltPhysics(Jolt) {
       createBody(boxShape([(f.x1 - f.x0) / 2, thick, (f.z1 - f.z0) / 2]), [(f.x0 + f.x1) / 2, y - thick, (f.z0 + f.z1) / 2], null, Jolt.EMotionType_Static, LAYER_STATIC);
     },
 
-    addDynamicBox(id, center, size, mass = 20) {
-      const half = size.map((v) => v / 2);
+    addDynamicBox(id, center, size, mass = 20, vel = null) {
+      const half = size.map((v) => Math.max(0.02, v / 2));
       const bodyId = createBody(boxShape(half), center, null, Jolt.EMotionType_Dynamic, LAYER_MOVING, (cs) => {
         cs.mOverrideMassProperties = Jolt.EOverrideMassProperties_CalculateInertia;
         cs.mMassPropertiesOverride.mMass = mass;
@@ -115,8 +115,27 @@ export function createJoltPhysics(Jolt) {
         cs.mRestitution = 0.15;
         cs.mLinearDamping = 0.2;
         cs.mAngularDamping = 0.4;
+        if (vel) {
+          tmpV.Set(vel[0], vel[1], vel[2]);
+          cs.mLinearVelocity = tmpV;
+        }
       });
       dynamics.push({ id, bodyId });
+    },
+
+    removeDynamic(id) {
+      const i = dynamics.findIndex((b) => b.id === id);
+      if (i < 0) return;
+      bodies.RemoveBody(dynamics[i].bodyId);
+      bodies.DestroyBody(dynamics[i].bodyId);
+      dynamics.splice(i, 1);
+    },
+
+    bodyPosition(id) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return null;
+      const p = bodies.GetPosition(b.bodyId);
+      return [p.GetX(), p.GetY(), p.GetZ()];
     },
 
     // Movers whose motion is scripted (bus, door, residents for now): kinematic boxes that push
@@ -235,6 +254,12 @@ export function createJoltPhysics(Jolt) {
 
     bodyIds() {
       return dynamics.map((b) => b.id);
+    },
+
+    pushPlayerAway(x, z, strength) {
+      void x;
+      void z;
+      void strength;
     },
   };
   void tmpQ;

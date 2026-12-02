@@ -69,8 +69,10 @@ test("world and all living stick-figure NPCs draw cleanly into Drawing", () => {
   const frame = d.frame();
   assert.ok(frame.fillCount > 200, `expected substantial flat fills, got ${frame.fillCount}`);
   assert.ok(frame.segCount > 500, `expected substantial ink strokes, got ${frame.segCount}`);
-  assert.equal(npcInteractables(4.2, p).length, NPCS.length);
-  assert.equal(npcColliders(4.2).length, NPCS.length);
+  // Mr. Song (simOnly) exists only in the simulation; every other resident works inline too.
+  const inline = NPCS.filter((n) => !n.simOnly).length;
+  assert.equal(npcInteractables(4.2, p).length, inline);
+  assert.equal(npcColliders(4.2).length, inline);
 });
 
 test("anti-clipping: spawn, seat stand positions, and standing/walking NPCs stay clear of world colliders", () => {

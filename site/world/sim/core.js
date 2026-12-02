@@ -1,12 +1,13 @@
 // Deterministic town simulation core. Runs in a Web Worker in the browser and directly in Node
 // for tests. Fixed 60 Hz physics ticks, 10 Hz "think" ticks; no Math.random, no wall clock.
 //
-// P1 scope: the town clock, the player's physics body (Jolt CharacterVirtual), static scenery
-// colliders, kinematic movers (bus, door, residents — still driven by their scripted f(t)), and
-// a few loose crates you can shove. Residents become real agents in P2.
+// The town clock, the player's physics body (Jolt CharacterVirtual), static scenery colliders,
+// kinematic movers (bus, door, residents), loose props, and town life (sim/life.js): residents
+// with schedules and reactions, items, the duck, the bus timetable and the A–D chains.
 
 import { collectWorldGeometry } from "../zones/index.js";
-import { npcColliders } from "../npcs.js";
+import { buildNav } from "./nav.js";
+import { createLife } from "./life.js";
 import { DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
 import { mulberry32 } from "./rng.js";
 
@@ -52,16 +53,24 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
   physics.createPlayer(spawn);
   physics.optimize();
 
+  // Residents, items, the bus and the duck.
+  sim.nav = buildNav(colliders, floors);
+  sim.life = createLife(sim, sim.nav, physics);
+  sim.act = (msg) => sim.life.act(msg);
+
   sim.time = () => sim.clockTick * TICK_DT;
   sim.hour = () => wrapHour(sim.startHour + sim.time() / SECONDS_PER_HOUR);
 
   sim.step = () => {
     const t = sim.time();
-    // Movers driven by scripted time this tick.
+    if (sim.tick % THINK_EVERY === 0) sim.life.think();
+    sim.life.step(TICK_DT);
+    sim.state.bus = sim.life.bus;
+    // Movers this tick: the bus and doors (zone colliders with ids) and residents.
     const { colliders: now } = collectWorldGeometry(sim.state, t);
-    const movers = now.filter((c) => c.id);
-    for (const c of npcColliders(t, null)) movers.push(c);
-    physics.syncKinematics(movers.map((c) => ({ id: c.id, ...boxFromCollider(c) })), TICK_DT);
+    const movers = now.filter((c) => c.id).map((c) => ({ id: c.id, ...boxFromCollider(c) }));
+    for (const m of sim.life.movers()) movers.push(m);
+    physics.syncKinematics(movers, TICK_DT);
 
     // Player intent → desired horizontal velocity.
     const inp = sim.input;
@@ -103,6 +112,8 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     hour: sim.hour(),
     player: physics.playerState(),
     bodies: physics.readBodies(),
+    bodyIds: physics.bodyIds(),
+    life: sim.life.snapshot(),
   });
 
   return sim;

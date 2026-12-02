@@ -23,6 +23,7 @@ export function startSim({ startHour, seed = 20261202, spawn, timeoutMs = 20000 
     const timer = setTimeout(() => reject(new Error("simulation worker timed out")), timeoutMs);
     let prev = null;
     let next = null;
+    let events = [];
     let nextAt = 0;
     let prevAt = 0;
 
@@ -44,17 +45,44 @@ export function startSim({ startHour, seed = 20261202, spawn, timeoutMs = 20000 
       pauseClock(paused) {
         worker.postMessage({ type: "pauseClock", paused });
       },
+      act(msg) {
+        worker.postMessage({ type: "act", ...msg });
+      },
+      // Bubbles/replies/sounds since the last call (each delivered once).
+      drainEvents() {
+        const out = events;
+        events = [];
+        return out;
+      },
       // Interpolated view of the world at `now` (performance.now()/1000).
       sample(now) {
         if (!next) return null;
-        if (!prev) return { ...next, alpha: 1, prevBodies: next.bodies };
+        if (!prev) {
+          const bodies = new Map((next.bodyIds || []).map((id, i) => [id, Array.from(next.bodies.slice(i * 7, i * 7 + 7))]));
+          return { ...next, alpha: 1, bodyMap: bodies };
+        }
         const span = Math.max(1e-3, nextAt - prevAt);
         const alpha = Math.min(1, Math.max(0, (now - INTERP_DELAY - prevAt) / span));
         const lerp = (a, b) => a + (b - a) * alpha;
         const pp = prev.player;
         const np = next.player;
+        // Loose bodies by id, interpolated where both snapshots have them.
+        const bodies = new Map();
+        const prevIdx = new Map((prev.bodyIds || []).map((id, i) => [id, i]));
+        (next.bodyIds || []).forEach((id, i) => {
+          const o = i * 7;
+          const j = prevIdx.get(id);
+          const v = [];
+          for (let k = 0; k < 7; k++) {
+            const b = next.bodies[o + k];
+            v.push(j === undefined ? b : lerp(prev.bodies[j * 7 + k], b));
+          }
+          bodies.set(id, v);
+        });
         return {
           tick: next.tick,
+          life: next.life,
+          bodyMap: bodies,
           time: lerp(prev.time, next.time),
           hour: Math.abs(next.hour - prev.hour) > 1 ? next.hour : lerp(prev.hour, next.hour),
           player: { x: lerp(pp.x, np.x), y: lerp(pp.y, np.y), z: lerp(pp.z, np.z), grounded: np.grounded, vy: np.vy },
@@ -82,6 +110,7 @@ export function startSim({ startHour, seed = 20261202, spawn, timeoutMs = 20000 
         return;
       }
       if (msg.type === "snap") {
+        if (msg.snapshot.life?.events?.length) events.push(...msg.snapshot.life.events);
         prev = next;
         prevAt = nextAt;
         next = msg.snapshot;

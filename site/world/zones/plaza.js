@@ -37,7 +37,7 @@ export const plazaZone = {
     return [];
   },
 
-  interactables() {
+  interactables(state) {
     return [
       {
         id: "plaza-board",
@@ -45,6 +45,9 @@ export const plazaZone = {
         pos: [4.5, 1.45, -4.0],
         radius: 2.8,
         label: { zh: "阅读广场布告栏", en: "Read noticeboard" },
+        onInteract(ctx) {
+          ctx.act?.({ verb: "readBoard" });
+        },
         dialogue: {
           speaker: { zh: "街区布告栏", en: "Noticeboard" },
           lines: [
@@ -56,9 +59,41 @@ export const plazaZone = {
               zh: "【失物招领】有人在风向标下面丢了一支 2B 铅笔。失主请联系戴眼镜的「较真」。",
               en: "[Lost & Found] Someone dropped a 2B pencil under the wind sculpture. Ask 'By the book' near the bus stop.",
             },
+            ...(state?.board?.keyNotice
+              ? [{ zh: "【失物招领】在咖啡座椅子下拾得钥匙一串，已妥善保管。——较真", en: "[Lost & Found] A bunch of keys found under a café chair, kept safe. — By the book" }]
+              : []),
+            ...(state?.board?.painting === "duck"
+              ? [{ zh: "【画】一只很大的黄鸭子，正看着你。右下角写着：第 47 张。", en: "[Painting] A very large yellow duck, looking at you. Signed: No. 47." }]
+              : state?.board?.painting === "dot"
+                ? [{ zh: "【画】池塘，以及远处一个黄点。右下角写着：第 47 张。", en: "[Painting] A pond, and a yellow dot far away. Signed: No. 47." }]
+                : []),
           ],
         },
       },
+      ...(state?.cafeOpen
+        ? [
+            {
+              id: "cafe-croissant",
+              kind: "act",
+              pos: [15.0, 1.1, -8.2],
+              radius: 2.4,
+              label: { zh: "拿一个羊角面包（米洛请客）", en: "Take a croissant (Milo's treat)" },
+              onInteract(ctx) {
+                ctx.act?.({ verb: "croissant" });
+              },
+            },
+            {
+              id: "cafe-coffee",
+              kind: "act",
+              pos: [15.0, 1.1, -10.0],
+              radius: 2.4,
+              label: { zh: "买一杯美式（3 小镇币）", en: "Buy an Americano (3 coins)" },
+              onInteract(ctx) {
+                ctx.act?.({ verb: "buyCoffee" });
+              },
+            },
+          ]
+        : []),
       {
         id: "plaza-cafe-seat",
         kind: "seat",
@@ -75,6 +110,7 @@ export const plazaZone = {
         label: { zh: "拨动风向雕塑", en: "Spin the wind sculpture" },
         onInteract(ctx) {
           ctx.state.sculptureBoost = (ctx.state.sculptureBoost || 0) + 4.5;
+          ctx.act?.({ verb: "spin" });
         },
       },
     ];
@@ -136,6 +172,33 @@ export const plazaZone = {
       d.ball([sx, 4.68, sz], 0.14, { fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
     }
 
+    if (D && state?.board) {
+      // What's pinned today: Lin's painting (a dot… or the duck) and Exact's lost-keys notice.
+      const z = -3.92;
+      if (state.board.painting) {
+        const big = state.board.painting === "duck";
+        const x0 = big ? 3.7 : 4.7;
+        const x1 = big ? 5.3 : 5.3;
+        const y0 = big ? 0.42 : 0.42;
+        const y1 = big ? 1.5 : 1.0;
+        d.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], tint(PALETTE.blue, 0.45, paper));
+        d.outline([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], { width: 0.5 });
+        if (big) {
+          d.disc([4.5, 0.95, z - 0.005], 0.28, PALETTE.yellow);
+          d.disc([4.74, 1.12, z - 0.008], 0.13, PALETTE.yellow);
+          d.disc([4.86, 1.1, z - 0.01], 0.05, PALETTE.orange);
+        } else {
+          d.disc([5.1, 0.6, z - 0.005], 0.02, PALETTE.yellow);
+        }
+      }
+      if (state.board.keyNotice) {
+        d.quad([3.65, 1.0, z - 0.002], [4.15, 1.0, z - 0.002], [4.15, 1.45, z - 0.002], [3.65, 1.45, z - 0.002], paper);
+        d.outline([[3.65, 1.0, z - 0.002], [4.15, 1.0, z - 0.002], [4.15, 1.45, z - 0.002], [3.65, 1.45, z - 0.002]], { width: 0.45 });
+        d.stroke(d.ringPoints([3.85, 1.2, z - 0.004], 0.05, [1, 0, 0], [0, 1, 0], 10), { width: 0.5 });
+        d.line([3.9, 1.2, z - 0.004], [4.05, 1.2, z - 0.004], { width: 0.5 });
+      }
+    }
+
     if (S) {
       // Community Noticeboard at (4.5, 0, -4.0)
       const boardFill = surface(look, "board", tint(PALETTE.yellow, 0.28, paper));
@@ -188,7 +251,8 @@ export const plazaZone = {
       // Café string lights: Milo switches them on with the street lamps and off when he closes
       // (19:00 baseline; the simulation will drive this later).
       const env = d.env;
-      const cafeOn = env ? env.lamps * (env.hour < (state?.cafeClose ?? 19) ? 1 : 0) : 0;
+      const open = state?.cafeOpen ?? (env ? env.hour < 19 : false);
+      const cafeOn = env ? env.lamps * (open ? 1 : 0) : 0;
       const bulbColor = [1.0, 0.8, 0.45];
       for (let i = 1; i < 10; i++) {
         const p = stringPts[i];

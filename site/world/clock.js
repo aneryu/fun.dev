@@ -1,10 +1,10 @@
-// Paper Town clock and sky: one played day runs 06:00 → 24:00 at 30 real seconds per town hour
-// (≈ 9 minutes). Everything here is a pure function of the town hour so lighting, lamps and
+// Paper Town clock and sky: one played day runs 06:00 → 24:00 at 60 real seconds per town hour
+// (≈ 18 minutes). Everything here is a pure function of the town hour so lighting, lamps and
 // (later) the simulation all agree on "what time it is".
 
 export const DAY_START = 6;
 export const DAY_END = 24;
-export const SECONDS_PER_HOUR = 30;
+export const SECONDS_PER_HOUR = 60;
 const SPAN = DAY_END - DAY_START;
 
 // Map the visitor's local clock to an entry hour. Night visitors (00:00–06:00) land in the

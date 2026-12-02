@@ -64,7 +64,7 @@ export const parkZone = {
     ];
   },
 
-  draw(d, t) {
+  draw(d, t, state) {
     drawSwanLamp(d, -15.6, -5.8, -1);
     const look = d.look;
     const paper = look.paper;
@@ -88,20 +88,29 @@ export const parkZone = {
     }
 
     if (D) {
-      // Gentle drifting paper duck on the pond (with tiny orange beak!)
-      const da = t * 0.45;
-      const dx = -18.0 + Math.cos(da) * 1.4;
-      const dz = -11.5 + Math.sin(da) * 1.0;
-      const bob = Math.sin(t * 2.4) * 0.03;
+      // The paper duck: swims on its own, or — from the simulation — paddles to food, waddles
+      // ashore, poses for Lin, startles at shouts.
       const duckFill = surface(look, "sun", PALETTE.yellow);
-      d.box({ at: [dx, 0.06 + bob, dz], size: [0.36, 0.16, 0.24], yaw: -da, fill: duckFill }, { width: 0.65 });
-      const hx = dx - Math.sin(da) * 0.14;
-      const hz = dz + Math.cos(da) * 0.14;
-      d.ball([hx, 0.26 + bob, hz], 0.1, { fill: duckFill }, { width: 0.6 });
-      d.ball([hx - Math.sin(da) * 0.1, 0.25 + bob, hz + Math.cos(da) * 0.1], 0.04, { fill: PALETTE.orange }, { width: 0.45 });
-      // Ink water ripples around duck
-      const rr = 0.35 + ((t * 0.35) % 0.8);
-      d.stroke(d.ringPoints([dx, 0.02, dz], rr, [1, 0, 0], [0, 0, 1], 18), { width: 0.5, alpha: Math.max(0.1, 0.65 - rr * 0.45) });
+      const sd = state?.duck;
+      const yaw = sd ? sd.yaw : t * 0.45 + Math.PI;
+      const dx = sd ? sd.x : -18.0 + Math.cos(t * 0.45) * 1.4;
+      const dz = sd ? sd.z : -11.5 + Math.sin(t * 0.45) * 1.0;
+      const onLand = sd ? sd.onLand : false;
+      const bob = onLand ? Math.abs(Math.sin(t * 9)) * 0.03 : Math.sin(t * 2.4) * 0.03;
+      const by = onLand ? 0.14 : 0.06;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      d.box({ at: [dx, by + bob, dz], size: [0.36, 0.16, 0.24], yaw: yaw - Math.PI / 2, fill: duckFill }, { width: 0.65 });
+      const hx = dx + fx * 0.14;
+      const hz = dz + fz * 0.14;
+      d.ball([hx, by + 0.2 + bob, hz], 0.1, { fill: duckFill }, { width: 0.6 });
+      d.ball([hx + fx * 0.1, by + 0.19 + bob, hz + fz * 0.1], 0.04, { fill: PALETTE.orange }, { width: 0.45 });
+      if (onLand) {
+        for (const side of [-1, 1]) d.line([dx - fz * 0.06 * side, by, dz + fx * 0.06 * side], [dx - fz * 0.06 * side, 0.005, dz + fx * 0.06 * side], { width: 0.5, color: PALETTE.orange });
+      } else {
+        const rr = 0.35 + ((t * 0.35) % 0.8);
+        d.stroke(d.ringPoints([dx, 0.02, dz], rr, [1, 0, 0], [0, 0, 1], 18), { width: 0.5, alpha: Math.max(0.1, 0.65 - rr * 0.45) });
+      }
     }
 
     if (S) {

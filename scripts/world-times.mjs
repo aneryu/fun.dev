@@ -18,6 +18,14 @@ const VIEWS = {
   street: [-3.5, 0, 0.8, 1.35, 0.02],
   plaza: [3.5, 0, -2.5, 2.2, 0.0],
   crates: [5.0, 0, -9.5, 2.2, -0.15],
+  facade: [-4.0, 0, 7.5, 0.35, 0.05],
+  morning: [1.0, 0, 5.5, -2.62, -0.05],
+  stop: [10.5, 0, 0.6, -0.75, -0.02],
+  houseA: [-15.0, 0.28, 14.2, -0.3, -0.12],
+  houseB: [-6.6, 0.28, 14.2, -0.25, -0.1],
+  houseC: [1.2, 0.28, 14.2, -0.2, -0.08],
+  houseD: [9.8, 0.28, 14.3, -0.4, -0.1],
+  houseE: [18.5, 0.28, 14.2, -0.5, -0.05],
   park: [-12.0, 0, -3.0, -2.3, -0.05],
   terrace: [0.0, 3.2, -21.5, 3.14, -0.12],
   home: [-6.0, 0, -3.2, 3.14, -0.08],
@@ -60,7 +68,7 @@ try {
     const [x, y, z, yaw, pitch] = VIEWS[v];
     for (const h of times) {
       await evaluate(cdp, sessionId, `(() => { window.__WORLD__.teleport(${x}, ${y}, ${z}, ${yaw}, ${pitch}); window.__WORLD__.setHour(${h}); })()`);
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, Number(process.env.SETTLE_MS || 1500)));
       let data = (await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId)).data;
       if (backend === "WebGPU") {
         const url = await evaluate(cdp, sessionId, `window.__WORLD__.capture()`);

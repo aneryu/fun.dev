@@ -387,6 +387,23 @@ export const BASE_NPCS = [
       lines: getRole("astronaut").dialogue,
     },
   }),
+  // Route 7's driver: lives on the bus (the simulation shows him at the door while it stops).
+  makeNpc({
+    id: "driver-song",
+    role: "commuter",
+    recipe: {
+      ...randomizeRecipe("driver-song", { role: "commuter", keepRoleTemplate: true }),
+      name: { zh: "宋师傅", en: "Mr. Song" },
+    },
+    basePos: [7.75, 0, 3.2],
+    yaw: Math.PI,
+    mode: "stand",
+    simOnly: true,
+    dialogue: {
+      speaker: { zh: "宋师傅 · 7 路司机", en: "Mr. Song · Route 7 Driver" },
+      lines: [{ zh: "「7 路，每小时 20 分进站，34 分发车。」", en: "\"Route 7: in at :20, out at :34, every hour.\"" }],
+    },
+  }),
 ];
 
 // ---- Custom Citizens sent from /assets Character Lab (localStorage, up to 5 slots) --------------
@@ -491,6 +508,64 @@ function buildCustomNpcs() {
 }
 
 export const NPCS = [...BASE_NPCS, ...buildCustomNpcs()];
+export const NPC_BY_ID = new Map(NPCS.map((n) => [n.id, n]));
+
+// Pose for a resident driven by the simulation snapshot (see sim/life.js).
+export function agentPose(npc, a, t, player) {
+  let pose;
+  if (a.mode === "walk") {
+    // A straight path through the current position along the heading; `walk` is the distance
+    // travelled, so footfalls stay planted while the body moves.
+    const fx = Math.sin(a.yaw);
+    const fz = Math.cos(a.yaw);
+    const s = a.walk;
+    const ox = a.x - fx * s;
+    const oz = a.z - fz * s;
+    const path = { length: s + 50, at: (u) => [ox + fx * u, a.y, oz + fz * u], yaw: () => a.yaw };
+    pose = walkPose(npc.fig, path, s, Math.max(0.3, npc.character.rhythm?.armSwing ?? 1), { stride: 0.54 * (npc.character.rhythm?.stride ?? 1) });
+    pose.face = { smile: npc.character.face?.smile ?? 0, open: 0, eyes: npc.character.face?.eyes ?? 1, eyeStyle: npc.character.face?.eyeStyle, brow: npc.character.face?.brow ?? 0 };
+  } else if (a.mode === "sit") {
+    pose = sitPose(npc.fig, npc.character, a.x, a.y, a.z, a.yaw, t);
+  } else {
+    pose = standPose(npc.fig, npc.character, a.x, a.y, a.z, a.yaw, t, a.activity === "work" ? 0 : 0);
+    if (a.mode === "stumble") {
+      pose.lean = (pose.lean || 0) - 0.35 + Math.sin(t * 18) * 0.08;
+      pose.headTilt = 0.3;
+    }
+  }
+  if (a.activity === "sleep") pose.headTilt = 0.5;
+  if (a.grudge && pose.face) pose.face = { ...pose.face, brow: -0.8, smile: -0.4 };
+  if (player) {
+    const headPos = [pose.pelvis[0], pose.pelvis[1] + npc.fig.torso + npc.fig.headR, pose.pelvis[2]];
+    const toPlayer = sub([player.x, player.y + EYE_HEIGHT, player.z], headPos);
+    const d = Math.hypot(toPlayer[0], toPlayer[1], toPlayer[2]);
+    if ((d < 5.5 || a.look) && d > 0.2) pose.gaze = normalize(toPlayer);
+  }
+  return pose;
+}
+
+export function drawAgents(d, agents, t, player, talkingTo = null) {
+  const eye = d.camera.eye;
+  const fwd = d.camera.forward;
+  const baseDetail = d.figureDetail;
+  for (const a of agents) {
+    if (a.mode === "hidden") continue;
+    const npc = NPC_BY_ID.get(a.id);
+    if (!npc) continue;
+    const dx = a.x - eye[0];
+    const dz = a.z - eye[2];
+    const dist = Math.hypot(dx, dz);
+    if (dist > NPC_MAX_DIST) continue;
+    if (dist > 2.5 && fwd && (dx * fwd[0] + dz * fwd[2]) / dist < -0.35) continue;
+    d.figureDetail = (baseDetail ?? 1) * (dist < 15 ? 1 : dist <= NPC_FULL_DIST ? 0.6 : 0.35);
+    const pose = agentPose(npc, a, t, player);
+    if (talkingTo === a.id && pose.face) pose.face = { ...pose.face, open: 0.25 + Math.abs(Math.sin(t * 7)) * 0.25 };
+    const joints = solvePose(npc.fig, pose);
+    const enriched = { ...pose, head: joints.head, chest: joints.chest };
+    drawJoints(d, npc.fig, npc.character, npc.body, joints, { pose: enriched, past: () => enriched, wind: [0.35, 0, 0.15] });
+  }
+  d.figureDetail = baseDetail;
+}
 
 // ---- Runtime Pose, Interaction, Collision & Drawing ---------------------------------------------
 
@@ -539,8 +614,8 @@ export function npcPoseAt(npc, t, player, activeTalkId = null) {
   return pose;
 }
 
-export function npcInteractables(t, player, activeTalkId = null) {
-  return NPCS.map((npc) => {
+export function npcInteractables(t, player, activeTalkId = null, skip = null) {
+  return NPCS.filter((npc) => !npc.simOnly && !(skip && skip.has(npc.id))).map((npc) => {
     const pose = npcPoseAt(npc, t, player, activeTalkId);
     const role = getRole(npc.role);
     return {
@@ -558,9 +633,9 @@ export function npcInteractables(t, player, activeTalkId = null) {
   });
 }
 
-export function npcColliders(t, activeTalkId = null) {
+export function npcColliders(t, activeTalkId = null, skip = null) {
   const r = 0.28;
-  return NPCS.map((npc) => {
+  return NPCS.filter((npc) => !npc.simOnly && !(skip && skip.has(npc.id))).map((npc) => {
     const pose = npcPoseAt(npc, t, null, activeTalkId);
     const yBase = npc.y ?? npc.basePos?.[1] ?? 0;
     return {
@@ -580,11 +655,12 @@ export function npcColliders(t, activeTalkId = null) {
 export const NPC_FULL_DIST = 40;
 export const NPC_MAX_DIST = 90;
 
-export function drawNpcs(d, t, player, activeTalkId = null) {
+export function drawNpcs(d, t, player, activeTalkId = null, skip = null) {
   const eye = d.camera.eye;
   const fwd = d.camera.forward;
   const baseDetail = d.figureDetail;
   for (const npc of NPCS) {
+    if (npc.simOnly || (skip && skip.has(npc.id))) continue;
     const pose = npcPoseAt(npc, t, player, activeTalkId);
     const dx = pose.pelvis[0] - eye[0];
     const dz = pose.pelvis[2] - eye[2];

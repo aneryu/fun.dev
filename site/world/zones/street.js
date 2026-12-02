@@ -2,7 +2,8 @@
 
 import { smoothstep } from "../../show/math.js";
 import { PALETTE, surface, tint } from "../palette.js";
-import { drawBusSign, drawPostbox, drawSlattedBench, drawSwanLamp, drawTownhouse, drawYellowBus } from "../props.js";
+import { drawBusSign, drawPostbox, drawSlattedBench, drawSwanLamp, drawYellowBus } from "../props.js";
+import { ROW_HOUSES, drawRowHouse, houseColliders, houseFloors, houseInteractables } from "../houses.js";
 
 const ROAD_Z0 = 2.4;
 const ROAD_Z1 = 10.4;
@@ -30,13 +31,7 @@ export function busPositionAt(t) {
   return { x: 42, stopped: false, visible: false };
 }
 
-const ROW_HOUSES = [
-  { x: -16.2, w: 7.2, h: 4.8, d: 5.2, gable: 1.4, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.blue, shutter: tint(PALETTE.blue, 0.72) },
-  { x: -7.6, w: 6.4, h: 6.0, d: 5.0, gable: 0, roof: PALETTE.terracotta, door: PALETTE.blue, awning: PALETTE.orange, shutter: tint(PALETTE.yellow, 0.78) },
-  { x: 0.4, w: 6.8, h: 4.5, d: 5.2, gable: 1.3, roof: PALETTE.terracotta, door: PALETTE.yellow, awning: PALETTE.yellow, shutter: tint(PALETTE.terracotta, 0.72) },
-  { x: 9.0, w: 7.4, h: 5.5, d: 5.2, gable: 0, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.orange, shutter: tint(PALETTE.blue, 0.72) },
-  { x: 17.8, w: 6.6, h: 4.9, d: 5.0, gable: 1.35, roof: PALETTE.yellow, door: PALETTE.blue, awning: PALETTE.blue, shutter: tint(PALETTE.softGreen, 0.85) },
-];
+
 
 export const streetZone = {
   id: "street",
@@ -56,15 +51,9 @@ export const streetZone = {
       // Streetlamp poles
       ...[-18, -8, 12, 22].map((lx) => ({ x0: lx - 0.18, x1: lx + 0.18, z0: 1.88, z1: 2.22, yMax: 4.5 })),
       // South row-houses
-      ...ROW_HOUSES.map((b) => ({
-        x0: b.x - b.w / 2,
-        x1: b.x + b.w / 2,
-        z0: 13.5,
-        z1: 13.6 + b.d,
-        yMax: b.h,
-      })),
+      ...ROW_HOUSES.flatMap((b) => houseColliders(b)),
     ];
-    const bus = busPositionAt(t);
+    const bus = state?.bus ?? busPositionAt(t);
     if (bus.visible && Math.abs(bus.x) < 33) {
       cols.push({ id: "bus", x0: bus.x - 4.1, x1: bus.x + 4.1, z0: BUS_Z - 1.25, z1: BUS_Z + 1.25, yMax: 2.95 });
     }
@@ -73,12 +62,13 @@ export const streetZone = {
   },
 
   floors() {
-    return [];
+    return ROW_HOUSES.flatMap((b) => houseFloors(b));
   },
 
   interactables(state, t) {
-    const bus = busPositionAt(t);
+    const bus = state?.bus ?? busPositionAt(t);
     return [
+      ...ROW_HOUSES.flatMap((b) => houseInteractables(b)),
       {
         id: "bus-bench",
         kind: "seat",
@@ -98,11 +88,11 @@ export const streetZone = {
           lines: [
             {
               zh: bus.stopped
-                ? "「7 路小黄巴正在进站！开往：纸面尽头 → 中心广场 → 原地绕圈。」"
-                : "「7 路小黄巴 · 每 30 秒一班。下一班正在主街路上。」",
+                ? "「7 路小黄巴正在站里！开往：纸面尽头 → 原地绕圈。」"
+                : "「7 路小黄巴 · 每小时 :20 进站，:34 发车。首班 07:20，末班 22:20。」",
               en: bus.stopped
-                ? "\"Route 7 Yellow Bus is at the stop right now! Bound for: Edge of Paper → Loop.\""
-                : "\"Route 7 Yellow Bus · Every 30 seconds. Next bus approaching along Main Street.\"",
+                ? "\"Route 7 is at the stop right now! Bound for: Edge of Paper → Loop.\""
+                : "\"Route 7 · in at :20, out at :34 every hour. First 07:20, last 22:20.\"",
             },
           ],
         },
@@ -110,7 +100,7 @@ export const streetZone = {
     ];
   },
 
-  draw(d, t) {
+  draw(d, t, state) {
     const look = d.look;
     const paper = look.paper;
     const roadFill = surface(look, "road", look.tone);
@@ -172,15 +162,16 @@ export const streetZone = {
 
     if (D) {
       // Live Route 7 Yellow Bus (cylindrical wheels, mirrors, folding door, roof AC)
-      const bus = busPositionAt(t);
+      const bus = state?.bus ?? busPositionAt(t);
       if (bus.visible && Math.abs(bus.x) < 34) {
         drawYellowBus(d, bus.x, BUS_Z);
+        if (state?.beretOnBus && d.drawItem) d.drawItem("beret", [bus.x - 1.2, 3.0, BUS_Z + 0.3], 0.4);
       }
     }
 
     // South Row-Houses across the street (clean warm-paper walls + accurate coloured roofs/shutters/awnings)
     for (const b of ROW_HOUSES) {
-      drawTownhouse(d, b, 13.6);
+      drawRowHouse(d, b);
     }
   },
 };
