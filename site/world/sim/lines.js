@@ -83,6 +83,7 @@ export const LINES = {
   // ---- P3: trouble, patrol, keepsakes, play ----
   collared: L("「喂喂喂！放手！」", "\"Hey hey hey! Let go!\"", { emote: "!" }),
   wriggleFree: L("「挣开了！」", "\"Got free!\"", { emote: "💢" }),
+  inThePond: L("「哇——水好凉！」", "\"Whoa — that water's cold!\"", { emote: "💦" }),
   giveUp: L("「不打了不打了！」", "\"Okay, okay, I give up!\"", { emote: "💧" }),
   reportToGu: L("「我要报告巡逻员！」", "\"I'm reporting this to the patrol!\"", { emote: "!" }),
   takeThat: L("「吃我一推！」", "\"Take that!\"", { emote: "💢" }),

@@ -8,6 +8,7 @@
 import { collectWorldGeometry } from "../zones/index.js";
 import { advanceSculpture } from "../zones/plaza.js";
 import { buildNav } from "./nav.js";
+import { POND, pondTriangles } from "./water.js";
 import { createLife } from "./life/index.js";
 import { DAY_END, DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
 import { mulberry32 } from "./rng.js";
@@ -51,9 +52,11 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
 
   // Static scenery: every collider without an id, at the start of the day.
   const { colliders, floors } = collectWorldGeometry(sim.state, 0);
-  for (const c of colliders) if (!c.id) physics.addStaticBox(boxFromCollider(c));
+  for (const c of colliders) if (!c.id && !c.navOnly) physics.addStaticBox(boxFromCollider(c));
   for (const f of floors) physics.addFloor(f);
-  physics.addGround();
+  // The ground, with the park pond dug out of it (a real, wadeable bowl: sim/water.js).
+  physics.addGround(POND);
+  physics.addMesh(pondTriangles());
   // (Crates are items now: life/items.js spawns them so you can pick them up.)
   physics.createPlayer(spawn);
   physics.optimize();
@@ -112,8 +115,10 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     vz += pb.kick[1];
     const decay = Math.exp(-TICK_DT * 5);
     pb.kick = [pb.kick[0] * decay, pb.kick[1] * decay];
-    physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && pb.state === "ok" && inp.jump ? JUMP_SPEED : 0, TICK_DT);
+    // On a bike you're carried (vehicles.js puts you on the saddle); otherwise you walk.
+    if (!sim.life.player.bike) physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && pb.state === "ok" && inp.jump ? JUMP_SPEED : 0, TICK_DT);
     physics.step(TICK_DT);
+    sim.life.afterPhysics?.();
     sim.tick++;
     if (sim.clockRunning && sim.clockTick < lastTick) sim.clockTick++;
     if (sim.clockTick >= lastTick || sim.life.pageTurnRequested) sim.dayOver = true;

@@ -50,7 +50,7 @@ export function createChrome({ dom, isTouch, onLangChange, onResize }) {
     dom.subtitle.textContent = c.subtitle;
     dom.enterBtn.textContent = started ? c.resume : c.enter;
     dom.keys.innerHTML = "";
-    for (const k of [c.keyMove, c.keyLook, c.keyInteract, c.keyJump]) {
+    for (const k of [c.keyMove, c.keyLook, c.keyInteract, c.keyJump, c.keyFight, c.keyRide]) {
       const div = document.createElement("div");
       div.textContent = k;
       dom.keys.appendChild(div);

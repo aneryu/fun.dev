@@ -24,6 +24,7 @@ export function installPlayerBody(L) {
     pb.kick = [impulse[0] / 70 + pb.kick[0], impulse[1] / 70 + pb.kick[1]];
     pb.fromYaw = from ? Math.atan2(from.x - L.playerPos().x, from.z - L.playerPos().z) : null;
     if (mag >= KNOCKDOWN) {
+      if (L.player.bike) L.dismount(true);
       pb.state = "down";
       pb.t = 0;
       pb.knocks += 1;

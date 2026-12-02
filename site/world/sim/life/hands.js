@@ -28,8 +28,7 @@ export function installHands(L) {
     if (!physics.bodyPosition(item.id)) {
       // Coming out of a pocket / someone's hand: it appears in yours.
       const p = L.playerPos();
-      const def = ITEM_KINDS[item.kind];
-      physics.addDynamicBox(item.id, [p.x, p.y + 1.2, p.z], def.size, def.mass, null, 1);
+      L.addItemBody(item, [p.x + Math.sin(sim.input.yaw) * 0.55, p.y + 1.2, p.z + Math.cos(sim.input.yaw) * 0.55]);
     }
   };
 

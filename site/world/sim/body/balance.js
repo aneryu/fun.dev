@@ -23,7 +23,27 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const smooth = (t) => t * t * (3 - 2 * t);
 
-export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0 } = {}) {
+// Joint sets mix positions and directions; only positions move with the ground.
+const DIRECTIONS = new Set(["spine", "right", "forward"]);
+// Each leg stands on the ground under its own foot (slopes); the rest rides on the pelvis's.
+const LEG = { footL: "footL", kneeL: "footL", footR: "footR", kneeR: "footR" };
+function lift(J, g, groundAt) {
+  if (!groundAt) return J;
+  const out = {};
+  for (const k in J) {
+    const v = J[k];
+    if (DIRECTIONS.has(k) || !Array.isArray(v)) out[k] = v;
+    else if (LEG[k]) {
+      const f = J[LEG[k]];
+      const gf = groundAt(f[0], f[2]);
+      out[k] = [v[0], v[1] + (k.startsWith("knee") ? (gf + g) / 2 : gf), v[2]];
+    } else out[k] = [v[0], v[1] + g, v[2]];
+  }
+  return out;
+}
+
+// groundAt(x, z): floor height under the body (the pond bowl dips below 0).
+export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0, groundAt = null } = {}) {
   const right = (y) => [Math.cos(y), 0, -Math.sin(y)];
   const fwd = (y) => [Math.sin(y), 0, Math.cos(y)];
   const r0 = right(yaw);
@@ -136,7 +156,8 @@ export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0 } = {}) {
     const p = rd.pelvisPos();
     const v = rd.pelvisVel();
     const tilt = Math.acos(Math.max(-1, Math.min(1, rd.torsoUp()[1])));
-    const h = Math.max(0.3, p[1]);
+    const g = groundAt ? groundAt(p[0], p[2]) : 0;
+    const h = Math.max(0.3, p[1] - g);
     const w = Math.sqrt(h / G);
     const cp = [p[0] + v[0] * w, 0, p[2] + v[2] * w];
     if (anim && b.state === "stand" && !b.disturbed) {
@@ -170,9 +191,6 @@ export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0 } = {}) {
           b.t = 0;
           b.falls++;
           break;
-        }
-        if (anim && b.state === "stand") {
-          b.feet = { L: [anim.footL[0], 0, anim.footL[2]], R: [anim.footR[0], 0, anim.footR[2]] };
         }
         if (!b.step && off > STEP_START) {
           // Step with the foot whose move gets the base under the capture point soonest.
@@ -221,7 +239,7 @@ export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0 } = {}) {
         strength = Math.max(0, 1 - b.t / 0.12);
         motor = 0.45;
         J = standJoints(b.feet, 0.35, 0.2, 1, 0.4);
-        if (b.t > 0.6 && rd.speed() < 0.4 && p[1] < 0.55) {
+        if (b.t > 0.6 && rd.speed() < 0.4 && p[1] - g < 0.55) {
           b.state = "down";
           b.t = 0;
         }
@@ -273,6 +291,7 @@ export function createBalance(rd, fig, { yaw = 0, x = 0, z = 0 } = {}) {
     }
     if (!J) J = standJoints(b.feet);
     b.lastPose = J;
+    J = lift(J, g, groundAt);
     b.strength = strength;
     const RT = rd.drive(J, motor);
     rd.support(J, RT, strength, dt);

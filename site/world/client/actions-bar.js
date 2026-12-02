@@ -4,9 +4,12 @@
 import { itemName } from "../items-view.js";
 
 // -> [{ id, key, label, hold? }] in display order.
-export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [], collar = null, touch = false }) {
+export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [], collar = null, touch = false, bike = null, cart = null }) {
   const a = copy.actions;
   const out = [];
+  // On a bike: pedal/steer with the usual movement keys; E gets off.
+  if (bike) return [{ id: "getOff", key: "E", label: a.getOff }];
+  if (cart) out.push({ id: "letGo", key: "E", label: a.letGo });
   if (seated) out.push({ id: "stand", key: "Space", label: a.stand });
   if (focus) {
     if (focus.kind === "agent") {

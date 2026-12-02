@@ -21,6 +21,14 @@ export function gatherInteractables(state, time, life, bodyMap, view, lang, copy
   if (life.play?.keepsakes.includes("pass") && life.bus.stopped) {
     out.push({ id: "bus-ride", kind: "act", pos: [7.75, 1.5, 3.2], radius: 3.0, label: { zh: copy.actions.ride, en: copy.actions.ride }, onInteract: (ctx) => ctx.act({ verb: "rideBus" }) });
   }
+  // Bikes and the handcart within reach: get on / grab the handle.
+  if (!life.player.bike && !life.player.cart) {
+    for (const v of life.vehicles || []) {
+      if (Math.hypot(v.pos[0] - view.x, v.pos[2] - view.z) > REACH + 0.5) continue;
+      const label = v.kind === "bike" ? copy.actions.bike : copy.actions.cart;
+      out.push({ id: `vehicle-${v.id}`, kind: "act", pos: [v.pos[0], v.pos[1] + 0.2, v.pos[2]], radius: 2.8, label: { zh: label, en: label }, onInteract: (ctx) => ctx.act({ verb: v.kind, target: v.id }) });
+    }
+  }
   for (const it of life.items) {
     const b = it.holder === null ? bodyMap.get(it.id) : null;
     if (b && Math.hypot(b[0] - view.x, b[2] - view.z) <= REACH) {

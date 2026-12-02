@@ -15,7 +15,7 @@ import { houseAt } from "./houses.js";
 import { KEEPSAKES } from "./sim/town.js";
 import { copyFor } from "./client/copy.js";
 import { initRenderer } from "./client/renderer.js";
-import { createView } from "./client/view.js";
+import { createView, rideOf } from "./client/view.js";
 import { createInput } from "./client/input.js";
 import { gatherInteractables, pickFocus } from "./client/focus.js";
 import { availableActions, createActionBar } from "./client/actions-bar.js";
@@ -126,9 +126,20 @@ export async function bootWorld() {
     }
     const agent = focus?.kind === "agent" ? focus.npcId : null;
     switch (id) {
-      case "interact": return interact(focus);
+      case "interact":
+        if (life?.player.bike) return act({ verb: "bike" });
+        if (life?.player.cart) return act({ verb: "cart" });
+        return interact(focus);
+      case "getOff": return act({ verb: "bike" });
+      case "letGo": return act({ verb: "cart" });
       case "drop": return act({ verb: "drop", ...yp() });
       case "throwStart":
+        // F with empty hands is the vehicle key (GTA): on/off a bike, grab/let go of the cart.
+        if (life && !life.player.hand && !life.player.collar) {
+          if (life.player.bike) return act({ verb: "bike" });
+          if (life.player.cart) return act({ verb: "cart" });
+          if (focus?.id?.startsWith("vehicle-")) return interact(focus);
+        }
         throwFrom = performance.now();
         return;
       case "throwEnd":
@@ -336,8 +347,10 @@ export async function bootWorld() {
       sim.teleport(x, y, z);
     },
     setHour: (h) => sim.setHour(wrapHour(h)),
+    act: (msg) => act(msg),
     // Latest simulated body position, independent of the frame loop (for input tests).
     simPlayer: () => sim.sample(performance.now() / 1000)?.player || null,
+    simLife: () => { const l = sim.sample(performance.now() / 1000)?.life; return l ? { bike: l.player.bike, vehicles: l.vehicles?.map((v) => [v.id, v.pos, v.speed]) } : null; },
     pauseClock: (on = true) => sim.pauseClock(on),
     capture: () => (renderer.capture && lastFrame ? renderer.capture(dom.canvas.width, dom.canvas.height, lastFrame) : null),
   };
@@ -346,6 +359,7 @@ export async function bootWorld() {
   let lastTs = performance.now();
   const splashes = [];
   const wetEl = $("wet");
+  const hintStrip = $("hint-strip");
   let lastKeepsakes = "";
   let frames = 0;
   let lastTick = 0;
@@ -365,7 +379,7 @@ export async function bootWorld() {
       lastTick = snap.tick;
       life = snap.life;
       Object.assign(state, life.world, { bus: life.bus, duck: life.duck, board: life.board, cafeOpen: life.cafeOpen });
-      view.follow(snap.player, life.player.seated, dt, reducedMotion);
+      view.follow(snap.player, life.player.seated, dt, reducedMotion, rideOf(life));
       view.bodyFx = life.player.body || view.bodyFx;
       document.body.classList.toggle("dazed", Boolean(life.player.body?.dazed));
       const events = sim.drainEvents();
@@ -379,6 +393,7 @@ export async function bootWorld() {
             hud.toast(c.keepsakeGot(k ? k.name[lang] || k.name.zh : e.id), 4000);
           }
           if (e.type === "splash") splashes.push({ at: e.at, until: performance.now() + 1500 });
+          if (e.type === "ripple") splashes.push({ at: e.at, ripple: true, born: performance.now(), until: performance.now() + 1600 });
           if (e.type === "bubble" && e.key === "patrolCaught") hud.toast(c.caught, 4000);
           if (e.type === "dazed") hud.toast(c.dazed, 3500);
         }
@@ -413,7 +428,10 @@ export async function bootWorld() {
     const interactables = gatherInteractables(state, time, life, snap?.bodyMap || new Map(), view, lang, c);
     focus = canPlay() ? pickFocus(view, interactables, isTouch ? 0.4 : 0.62) : null;
     dom.reticle.classList.toggle("focused", Boolean(focus));
-    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes, collar: life?.player.collar, touch: isTouch }) : []);
+    // On a bike the hint strip shows how to ride.
+    const hintText = life?.player.bike ? c.rideHint : c.lifeHint;
+    if (hintStrip && hintStrip.textContent !== hintText) hintStrip.textContent = hintText;
+    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes, collar: life?.player.collar, touch: isTouch, bike: life?.player.bike, cart: life?.player.cart }) : []);
 
     const aspect = dom.canvas.width / Math.max(1, dom.canvas.height);
     const env = skyAt(hour);

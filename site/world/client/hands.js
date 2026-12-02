@@ -39,7 +39,8 @@ export function createHands() {
       const rr = 0.2 - reach * 0.08 - push * 0.06 + wind * 0.06;
       let rightHand = at(rr, ru, rf);
       // Holding something real: the hands are on it.
-      if (holding?.at) rightHand = [holding.at[0] - cam.right[0] * 0.12, holding.at[1], holding.at[2] - cam.right[2] * 0.12];
+      const spread = holding?.spread ?? 0.13;
+      if (holding?.at) rightHand = [holding.at[0] - cam.right[0] * spread, holding.at[1], holding.at[2] - cam.right[2] * spread];
       // Blocking: both forearms up in front of your face.
       if (blocking) {
         arm(1, at(0.12, -0.02, 0.32));
@@ -49,7 +50,7 @@ export function createHands() {
       // Left hand joins for a shove, or to hold something big.
       const both = push > 0.02 || (holding && holding.big);
       if (!seated || holding) arm(1, rightHand);
-      if (both) arm(-1, holding?.at ? [holding.at[0] + cam.right[0] * 0.14, holding.at[1], holding.at[2] + cam.right[2] * 0.14] : at(-rr, ru, rf));
+      if (both) arm(-1, holding?.at ? [holding.at[0] + cam.right[0] * spread, holding.at[1], holding.at[2] + cam.right[2] * spread] : at(-rr, ru, rf));
       // A foot swinging up into view for a kick.
       if (kick > 0.02) {
         const hip = at(0.08, -1.2, 0.1);

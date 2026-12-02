@@ -121,6 +121,12 @@ export function installPlay(L, keepsakes = []) {
         burst(it, pos);
         continue;
       }
+      // It squashes on whatever it hits (a soft body): squashed flat enough, it pops.
+      const ext = L.physics.softExtents?.(it.id);
+      if (it.flew && ext && ext[4] < Math.max(ext[3], ext[5]) * 0.8) {
+        burst(it, pos);
+        continue;
+      }
       if (pos[1] < 0.25 && speed < 1.5 && it.flew) burst(it, pos);
       if (speed > 3) it.flew = true;
     }

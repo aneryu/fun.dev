@@ -38,6 +38,11 @@ npm run verify
 npm run bench:world
 node scripts/world-times.mjs 6.3 12.5 19.6 21 --views=street,plaza
 node scripts/world-touch.mjs
+
+# /world physics: ragdoll tuning lab, physics stress benchmark, scripted play-through captures
+node scripts/body-lab.mjs
+node scripts/world-stress.mjs
+node scripts/world-play.mjs --only=bike,cart,pond,laundry
 ```
 
 ### Jolt Physics (why there is a dependency)

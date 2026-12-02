@@ -103,9 +103,15 @@ export function installAgents(L) {
     }
     if (g.activity === "stroll") {
       const base = g.base || g.at;
-      const r = sim.rng();
-      const ang = sim.rng() * Math.PI * 2;
-      L.goTo(a, { at: [base[0] + Math.cos(ang) * (2 + r * 3), base[1] + Math.sin(ang) * (2 + r * 3)] }, "stroll", { base });
+      // Somewhere free to amble to (not on top of a parked bike or a box).
+      let to = null;
+      for (let k = 0; k < 8 && !to; k++) {
+        const r = sim.rng();
+        const ang = sim.rng() * Math.PI * 2;
+        const c = [base[0] + Math.cos(ang) * (2 + r * 3), base[1] + Math.sin(ang) * (2 + r * 3)];
+        if (!isBlocked(nav, c[0], c[1]) && !L.obstacles.some((o) => Math.hypot(o.x - c[0], o.z - c[1]) < o.r + 1.1)) to = c;
+      }
+      L.goTo(a, { at: to || base }, "stroll", { base });
     }
   }
 
@@ -224,7 +230,22 @@ export function installAgents(L) {
       const dist = Math.hypot(dx, dz);
       const fx = dist > 1e-4 ? dx / dist : 0;
       const fz = dist > 1e-4 ? dz / dist : 0;
-      if (blockedAhead(a, fx, fz, p)) {
+      let blocked = blockedAhead(a, fx, fz, p);
+      // A parked bike or cart in the way: walk round it straight away (people don't bump into
+      // things that stand still).
+      if (blocked === "thing" && sim.tick - (a.detourAt || -1e9) > 60) {
+        a.detourAt = sim.tick;
+        const avoid = L.obstacles.map((o) => ({ x: o.x, z: o.z, r: o.r + 0.55 })).filter((o) => Math.hypot(o.x - a.x, o.z - a.z) > o.r);
+        const around = findPath(nav, [a.x, a.z], a.goal.at, avoid);
+        if (around && around.length > 1) {
+          a.path = around;
+          a.pathIdx = 1;
+          continue;
+        }
+      }
+      // Already tried to go round: squeeze past (they'll brush it) rather than stand there.
+      if (blocked === "thing") blocked = false;
+      if (blocked) {
         a.waitTicks++;
         if (a.waitTicks === 75 && !a.saidExcuse && Math.hypot(p.x - a.x, p.z - a.z) < 1.4) {
           a.saidExcuse = true;
@@ -234,6 +255,7 @@ export function installAgents(L) {
           // Still blocked: find a way around whoever is standing there.
           const avoid = [{ x: p.x, z: p.z, r: 0.65 }];
           for (const o of L.agents.values()) if (o !== a && o.mode !== "hidden" && o.mode !== "walk") avoid.push({ x: o.x, z: o.z, r: 0.6 });
+          avoid.push(...L.obstacles);
           const around = findPath(nav, [a.x, a.z], a.goal.at, avoid.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) > o.r));
           if (around && around.length > 1) {
             a.path = around;
@@ -277,14 +299,18 @@ export function installAgents(L) {
   // Someone (you or another resident) right in front: wait rather than walk through them.
   function blockedAhead(a, fx, fz, p) {
     // In the corridor ahead: closer than r along the heading and within shoulder width of it.
-    const check = (ox, oz, r) => {
+    const check = (ox, oz, r, wide = 0.5) => {
       const dx = ox - a.x;
       const dz = oz - a.z;
       const along = dx * fx + dz * fz;
       const across = Math.abs(dx * fz - dz * fx);
-      return along > 0 && along < r && across < 0.5;
+      return along > 0 && along < r && across < wide;
     };
     if (check(p.x, p.z, PERSONAL)) return true;
+    // Parked things count only if they stand between them and where they're going.
+    const endAt = a.path?.[a.path.length - 1];
+    const toEnd = endAt ? Math.hypot(endAt[0] - a.x, endAt[1] - a.z) : Infinity;
+    for (const o of L.obstacles) if (Math.hypot(o.x - a.x, o.z - a.z) < toEnd - 0.3 && check(o.x, o.z, o.r + 0.8, o.r + 0.3)) return "thing";
     // Squeezing past at the very end (a doorway, the bus door) is fine.
     const end = a.path?.[a.path.length - 1];
     if (end && Math.hypot(end[0] - a.x, end[1] - a.z) < 0.8) return false;

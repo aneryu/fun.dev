@@ -33,6 +33,8 @@
 | M7 | 玩家与输入 | app.js 内嵌, engine.js | 键鼠/触控 → 意图；视角；聚焦 | world-touch（浏览器） |
 | M8 | 界面 | app.js 内嵌对话, hud.js, world.html/css | 对话、气泡、HUD、口袋 | 无 |
 | M9 | 工具与验证 | scripts/*, tests/* | 截图、基准、浏览器验证 | — |
+| M10 | 身体（v3） | sim/body/ragdoll.js, balance.js, manager.js；sim/life/player-body.js | 居民的主动平衡身体（分级、重建）、你的踉跄与倒地 | world-v3.test |
+| M11 | 物理玩法（v3） | sim/life/hands.js, combat.js, breakables.js, soft.js, water.js, vehicles.js；sim/water.js；client/hands.js | 物理手、失衡战斗、碎纸箱、软体（水气球、床单）、池塘浮力与涉水、自行车与手推车 | world-v3.test、scripts/world-stress.mjs、scripts/world-play.mjs |
 
 ## 3. 已知问题（我自查出来的，按严重程度排序）
 

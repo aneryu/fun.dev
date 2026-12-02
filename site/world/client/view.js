@@ -5,6 +5,7 @@ import { clamp, cross, lookAt, multiply, normalize, perspective } from "../../sh
 
 export const EYE_HEIGHT = 1.58;
 export const SIT_EYE_HEIGHT = 1.12;
+export const RIDE_EYE_HEIGHT = 1.3; // above the carried character (saddle height − 0.55)
 
 export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -0.04 }) {
   const v = {
@@ -16,6 +17,7 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
     bobPhase: 0,
     bobAmount: 0,
     seated: null, // { id, yaw } from the simulation
+    ride: null, // { yaw, roll } of the bike you're on
   };
 
   v.look = (dYaw, dPitch) => {
@@ -24,8 +26,15 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
   };
 
   // Copy the simulated body in; bob the head while walking on the ground.
-  v.follow = (p, seated, dt, reducedMotion) => {
+  v.follow = (p, seated, dt, reducedMotion, ride = null) => {
     const moved = Math.hypot(p.x - v.x, p.z - v.z);
+    // On a bike the view turns with it (your mouse look stays on top of that).
+    if (ride && !v.ride) {
+      v.yaw = ride.yaw;
+      v.pitch = -0.18;
+    }
+    else if (ride) v.yaw += Math.atan2(Math.sin(ride.yaw - v.ride.yaw), Math.cos(ride.yaw - v.ride.yaw));
+    v.ride = ride;
     if (seated && !v.seated) {
       v.yaw = seated.yaw;
       v.pitch = -0.05;
@@ -34,7 +43,7 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
     v.x = p.x;
     v.y = p.y;
     v.z = p.z;
-    if (!reducedMotion && !seated && p.grounded && moved > 0.002) {
+    if (!reducedMotion && !seated && !ride && p.grounded && moved > 0.002) {
       v.bobPhase += dt * (moved / Math.max(dt, 1e-3) > 5 ? 11.5 : 8.5);
       v.bobAmount = Math.min(1, v.bobAmount + dt * 6);
     } else {
@@ -45,14 +54,14 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
   v.forward = () => [Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch)];
 
   v.camera = (aspect, fov = 62) => {
-    const baseH = v.seated ? SIT_EYE_HEIGHT : EYE_HEIGHT;
+    const baseH = v.ride ? RIDE_EYE_HEIGHT : v.seated ? SIT_EYE_HEIGHT : EYE_HEIGHT;
     const bob = v.seated ? 0 : Math.sin(v.bobPhase) * 0.035 * v.bobAmount;
     const eye = [v.x, v.y + baseH + bob, v.z];
     const f = v.forward();
     return { eye, target: [eye[0] + f[0], eye[1] + f[1], eye[2] + f[2]], fov, aspect };
   };
 
-  v.eyeY = () => v.y + (v.seated ? SIT_EYE_HEIGHT : EYE_HEIGHT);
+  v.eyeY = () => v.y + (v.ride ? RIDE_EYE_HEIGHT : v.seated ? SIT_EYE_HEIGHT : EYE_HEIGHT);
 
   // Your balance shows in the camera: a stagger lurches and rolls the view, being knocked down
   // drops it to the ground on its side, getting up brings it back; dazed, it sways.
@@ -81,6 +90,8 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
       pitch = 0.35 * e;
     }
     if (fx.dazed) roll += Math.sin(performance.now() / 300) * 0.08;
+    // Leaning into a turn on the bike.
+    if (v.ride) roll -= v.ride.roll * 0.7;
     const eye = [base.eye[0], base.eye[1] - drop, base.eye[2]];
     const f = normalize([base.target[0] - base.eye[0], base.target[1] - base.eye[1] + pitch, base.target[2] - base.eye[2]]);
     const target = [eye[0] + f[0], eye[1] + f[1], eye[2] + f[2]];
@@ -92,4 +103,20 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
     return { eye, target, fov, aspect, forward: f, right, up, viewProj };
   };
   return v;
+}
+
+// The bike you're riding (from the snapshot): its heading and how far it leans.
+export function rideOf(life) {
+  const id = life?.player?.bike;
+  const v = id ? (life.vehicles || []).find((x) => x.id === id) : null;
+  if (!v) return null;
+  const [x, y, z, w] = v.quat;
+  const fx = 2 * (x * z + w * y);
+  const fz = 1 - 2 * (x * x + y * y);
+  const yaw = Math.atan2(fx, fz);
+  const ux = 2 * (x * y - w * z);
+  const uy = 1 - 2 * (x * x + z * z);
+  const uz = 2 * (y * z + w * x);
+  const roll = Math.atan2(ux * Math.cos(yaw) - uz * Math.sin(yaw), uy);
+  return { yaw, roll };
 }

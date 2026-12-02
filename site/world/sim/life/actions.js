@@ -269,6 +269,8 @@ export function installActions(L) {
       case "stand": return stand();
       case "sleep": return L.sleepInBed();
       case "rideBus": return L.rideBus();
+      case "bike": return L.mountBike(msg.target);
+      case "cart": return L.grabCart();
       case "doodle": return L.doodle(msg.yaw);
       case "harmonica": return L.playHarmonica();
       case "fillBalloon": return L.fillBalloon();

@@ -2,7 +2,8 @@
 // 8 m) and it lies in the park; waddles ashore, eats it, waddles back; startles at loud noises;
 // poses for Lin when fed on her bank (chain C, see story.js).
 
-const POND = { x0: -21.0, x1: -15.0, z0: -14.0, z1: -9.0 };
+import { POND } from "../water.js";
+
 const PARK = { x0: -25.5, x1: -11.2, z0: -20.0, z1: -1.8 };
 
 export function installDuck(L) {

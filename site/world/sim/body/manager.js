@@ -9,6 +9,7 @@
 
 import { createRagdoll } from "./ragdoll.js";
 import { createBalance } from "./balance.js";
+import { pondFloor } from "../water.js";
 import { NPC_BY_ID, agentPose } from "../../npcs.js";
 import { solvePose } from "../../../show/figure.js";
 
@@ -37,7 +38,7 @@ export function installBodies(L) {
     if (!npc) return null;
     const J = animJoints(a, npc);
     const rd = createRagdoll(physics, npc.fig, J);
-    const bal = createBalance(rd, npc.fig, { yaw: a.yaw, x: a.x, z: a.z });
+    const bal = createBalance(rd, npc.fig, { yaw: a.yaw, x: a.x, z: a.z, groundAt: pondFloor });
     e = { rd, bal, npc, forced };
     active.set(a.id, e);
     a.hasBody = true;

@@ -34,6 +34,7 @@ const VIEWS = {
   terrace: [0.0, 3.2, -21.5, 3.14, -0.12],
   home: [-6.0, 0, -3.2, 3.14, -0.08],
   overview: [0.0, 3.2, -26.5, 0.0, -0.16],
+  laundry: [-21.2, 0, -5.2, -1.95, -0.08],
 };
 const views = viewArg ? viewArg.slice(8).split(",") : ["street", "plaza", "park", "overview"];
 const times = hours.length ? hours : [6.3, 9, 12.5, 17.5, 18.9, 19.6, 21, 23.5];

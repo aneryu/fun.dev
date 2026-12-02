@@ -2,6 +2,8 @@
 // with walkable tops (terrace deck, house floors, the ramp) carrying their height. A* with
 // octile moves; paths are smoothed by skipping visible corners.
 
+import { pondFloor } from "./water.js";
+
 export const NAV_CELL = 0.5;
 const X0 = -36;
 const Z0 = -32;
@@ -28,7 +30,8 @@ export function buildNav(colliders, floors) {
       const x = X0 + (ix + 0.5) * NAV_CELL;
       const z = Z0 + (iz + 0.5) * NAV_CELL;
       const fy = floorAt(x, z);
-      height[iz * NX + ix] = fy;
+      // In the pond, the floor is its bowl (only someone put in there stands on it).
+      height[iz * NX + ix] = fy || pondFloor(x, z);
       for (const c of colliders) {
         if (c.id) continue;
         // Tall (head-high) and long (not a lamp post): walls, the terrace block, the board.

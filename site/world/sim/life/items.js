@@ -8,7 +8,7 @@ const CRATES_AT = [
   { id: "crate-1", kind: "bigCrate", at: [8.2, 0.35, -11.6] },
   { id: "crate-2", kind: "crate", at: [8.2, 1.06, -11.6] },
   { id: "crate-3", kind: "crate", at: [9.2, 0.3, -12.1] },
-  { id: "crate-4", kind: "crate", at: [-1.2, 0.3, 1.5] },
+  { id: "crate-4", kind: "crate", at: [0.9, 0.3, 0.6] },
   // A stack behind the bus shelter, a few by the park path and on the terrace.
   { id: "crate-5", kind: "bigCrate", at: [2.4, 0.35, 0.9] },
   { id: "crate-6", kind: "crate", at: [2.4, 1.0, 0.9] },
@@ -36,7 +36,14 @@ export function installItems(L) {
     const def = ITEM_KINDS[item.kind];
     L.detach(item);
     item.holder = null;
-    physics.addDynamicBox(item.id, at, def.size, def.mass, vel, def.tags.includes("light") ? 0.35 : 1);
+    L.addItemBody(item, at, vel, def.tags.includes("light") ? 0.35 : 1);
+  };
+
+  // Its physical body: a rigid box, or (water balloons) a pressurised soft body.
+  L.addItemBody = (item, at, vel = null, gravityFactor = 1) => {
+    const def = ITEM_KINDS[item.kind];
+    if (def.soft) physics.addSoftBall(item.id, at, def.size[0] / 2, def.mass, vel);
+    else physics.addDynamicBox(item.id, at, def.size, def.mass, vel, gravityFactor);
   };
 
   // Out of whatever has it now.

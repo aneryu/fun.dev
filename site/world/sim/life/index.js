@@ -21,6 +21,9 @@ import { installPlayerBody } from "./player-body.js";
 import { installHands } from "./hands.js";
 import { installCombat } from "./combat.js";
 import { installBreakables } from "./breakables.js";
+import { installSoft } from "./soft.js";
+import { installWater } from "./water.js";
+import { installVehicles } from "./vehicles.js";
 
 export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } = {}) {
   const L = createContext(sim, nav, physics);
@@ -41,9 +44,13 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
   installHands(L);
   installCombat(L);
   installBreakables(L);
+  installSoft(L);
+  installWater(L);
+  installVehicles(L);
 
   // 10 Hz: decisions.
   L.think = () => {
+    L.vehiclesThink(); // where the parked bikes, carts and boxes are (residents walk round them)
     L.runSchedules();
     L.timedBeats();
     L.storyFeedDuck();
@@ -74,6 +81,9 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
     L.stepDuck(dt);
     L.checkHits();
     L.balloonTick();
+    L.softStep(dt);
+    L.waterStep(dt);
+    L.vehiclesStep(dt);
   };
 
   L.movers = () => L.agentMovers();
@@ -94,6 +104,12 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
       houses: L.houseLights(),
       trouble: L.troubleSnapshot(),
       play: L.playSnapshot(),
+      vehicles: L.vehiclesSnapshot(),
+      soft: {
+        ...L.softSnapshot(),
+        // Balloons' squash: centre + half-extents, for the ones that exist as bodies.
+        balls: Object.fromEntries([...L.items.values()].filter((it) => physics.isSoft(it.id)).map((it) => [it.id, physics.softExtents(it.id).map((x) => Math.round(x * 1000) / 1000)])),
+      },
       player: {
         hand: L.player.hand ? { id: L.player.hand, kind: L.items.get(L.player.hand)?.kind, cls: L.player.grip?.cls || "light" } : null,
         pockets: L.player.pockets.map((id) => (id ? { id, kind: L.items.get(id)?.kind } : null)),
@@ -102,6 +118,9 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
         talkingTo: L.player.talkingTo,
         body: L.playerBodySnapshot(),
         blocking: L.player.blocking,
+        wading: L.player.wading,
+        bike: L.player.bike?.id || null,
+        cart: L.player.cart,
         collar: L.player.collar?.id || null,
         seated: L.player.seated ? { id: L.player.seated.id, yaw: L.player.seated.seat.yaw } : null,
       },
