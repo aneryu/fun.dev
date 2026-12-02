@@ -955,3 +955,14 @@ body {
     animation: none;
   }
 }
+
+/* Dazed after being knocked down too often: the view swims. */
+body.dazed #stage {
+  filter: blur(1.5px) saturate(0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.dazed #stage {
+    filter: saturate(0.8);
+  }
+}

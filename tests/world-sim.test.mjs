@@ -52,6 +52,7 @@ test("fast-forward reaches the requested hour and matches step-by-step play", ()
   assert.ok(Math.abs(ff.hour() - 9) < 1e-6);
   const manual = createSim(createJoltPhysics(Jolt), { startHour: 6 });
   manual.input.frozen = true;
+  manual.bodiesEnabled = false; // fast-forward runs without physical bodies (nobody's watching)
   while (manual.tick < ff.tick) manual.step();
   assert.deepEqual(Array.from(ff.snapshot().bodies), Array.from(manual.snapshot().bodies));
 });

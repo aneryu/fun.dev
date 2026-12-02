@@ -67,6 +67,7 @@ export function installAgents(L) {
     route(a);
   };
 
+  L.reroute = (a) => route(a);
   function route(a) {
     const g = a.goal;
     a.path = findPath(nav, [a.x, a.z], g.at);
@@ -185,6 +186,8 @@ export function installAgents(L) {
     const p = L.playerPos();
     for (const a of L.agents.values()) {
       if (a.mode === "hidden") continue;
+      // Their physical body is busy staggering / on the ground / getting up: no walking.
+      if (a.bodyBusy) continue;
       // Shoved: slide back (never into walls), then carry on.
       if (a.stumble) {
         if (sim.tick >= a.stumble.until) {
@@ -309,7 +312,7 @@ export function installAgents(L) {
   L.agentMovers = () => {
     const out = [];
     for (const a of L.agents.values()) {
-      if (a.mode === "hidden") continue;
+      if (a.mode === "hidden" || a.hasBody) continue; // a physical body collides by itself
       out.push({ id: `agent-${a.id}`, center: [a.x, a.y + AGENT_HALF[1], a.z], half: AGENT_HALF });
     }
     return out;
@@ -329,5 +332,6 @@ export function installAgents(L) {
     talking: a.talking,
     holding: a.holding ? L.items.get(a.holding)?.kind || null : null,
     grudge: sim.tick < a.grudgeUntil,
+    body: L.bodySnapshot ? L.bodySnapshot(a) : null,
   });
 }

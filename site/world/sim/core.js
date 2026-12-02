@@ -38,6 +38,7 @@ export const WAKE_SPOT = { x: -7.9, y: 0, z: -7.7, yaw: Math.PI };
 export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [], keepsakes = [] } = {}) {
   const sim = {
     tick: 0,
+    bodiesEnabled: true,
     clockTick: 0, // advances with tick unless the clock is paused (debug / screenshots)
     clockRunning: true,
     seed,
@@ -53,7 +54,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
   for (const c of colliders) if (!c.id) physics.addStaticBox(boxFromCollider(c));
   for (const f of floors) physics.addFloor(f);
   physics.addGround();
-  for (const c of CRATES) physics.addDynamicBox(c.id, c.pos, c.size, 18);
+  // (Crates are items now: life/items.js spawns them so you can pick them up.)
   physics.createPlayer(spawn);
   physics.optimize();
 
@@ -94,14 +95,24 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
       vx = fx * inp.forward + rx * inp.right;
       vz = fz * inp.forward + rz * inp.right;
       const mag = Math.hypot(vx, vz);
-      const speed = inp.sprint ? SPRINT_SPEED : WALK_SPEED;
+      const speed = (inp.sprint ? SPRINT_SPEED : WALK_SPEED) * sim.life.carrySpeed();
       if (mag > 1e-4) {
         const k = (Math.min(1, mag) / mag) * speed;
         vx *= k;
         vz *= k;
       }
     }
-    physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && inp.jump ? JUMP_SPEED : 0, TICK_DT);
+    // Your own balance: a knock adds a slide you can't walk against; knocked down = no control.
+    const pb = sim.life.player.body;
+    if (pb.state === "down" || pb.state === "getUp") {
+      vx = 0;
+      vz = 0;
+    }
+    vx += pb.kick[0];
+    vz += pb.kick[1];
+    const decay = Math.exp(-TICK_DT * 5);
+    pb.kick = [pb.kick[0] * decay, pb.kick[1] * decay];
+    physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && pb.state === "ok" && inp.jump ? JUMP_SPEED : 0, TICK_DT);
     physics.step(TICK_DT);
     sim.tick++;
     if (sim.clockRunning && sim.clockTick < lastTick) sim.clockTick++;
@@ -113,8 +124,11 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     const target = Math.round(((wrapHour(hour) - sim.startHour) * SECONDS_PER_HOUR) / TICK_DT);
     const frozen = sim.input.frozen;
     sim.input.frozen = true;
+    // Nobody is watching a fast-forward: no physical bodies (they'd only cost time).
+    sim.bodiesEnabled = false;
     while (sim.clockTick < target && !sim.dayOver) sim.step();
     sim.input.frozen = frozen;
+    sim.bodiesEnabled = true;
   };
 
   sim.snapshot = () => ({

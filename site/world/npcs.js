@@ -561,6 +561,25 @@ export function agentPose(npc, a, t, player) {
   return pose;
 }
 
+// Rebuild figure joints from a simulated body (sim/body/manager.js BODY_JOINT_KEYS order).
+const BODY_KEYS = ["pelvis", "chest", "head", "shoulderL", "shoulderR", "elbowL", "elbowR", "handL", "handR", "hipL", "hipR", "kneeL", "kneeR", "footL", "footR", "spine", "right", "forward"];
+export function jointsFromBody(fig, body, pose) {
+  const J = {};
+  BODY_KEYS.forEach((k, i) => {
+    J[k] = [body.j[i * 3], body.j[i * 3 + 1], body.j[i * 3 + 2]];
+  });
+  J.shoulder = addScaled(J.pelvis, J.spine, fig.torso - fig.shoulderDrop);
+  // Head: on top of the neck along the spine (the physics head is a ball on the chest).
+  J.head = addScaled(J.chest, J.spine, fig.headR);
+  const toe = (ankle) => [ankle[0] + J.forward[0] * fig.foot, Math.max(0, ankle[1]), ankle[2] + J.forward[2] * fig.foot];
+  J.toeL = toe(J.footL);
+  J.toeR = toe(J.footR);
+  J.gaze = body.state === "stand" && pose.gaze ? pose.gaze : normalize(add(J.forward, scale(J.spine, 0.2)));
+  J.face = body.state === "fall" || body.state === "down" ? { ...pose.face, eyes: 0.3, open: 0.5, smile: -0.5 } : pose.face;
+  J.fold = 0;
+  return J;
+}
+
 // drawHeld(kind, handPosition, yaw): draws whatever a resident carries, in their right hand.
 export function drawAgents(d, agents, t, player, talkingTo = null, drawHeld = null) {
   const eye = d.camera.eye;
@@ -578,7 +597,8 @@ export function drawAgents(d, agents, t, player, talkingTo = null, drawHeld = nu
     d.figureDetail = (baseDetail ?? 1) * (dist < 15 ? 1 : dist <= NPC_FULL_DIST ? 0.6 : 0.35);
     const pose = agentPose(npc, a, t, player);
     if (talkingTo === a.id && pose.face) pose.face = { ...pose.face, open: 0.25 + Math.abs(Math.sin(t * 7)) * 0.25 };
-    const joints = solvePose(npc.fig, pose);
+    // With a physical body, draw exactly where the body parts are (face/gaze from the animation).
+    const joints = a.body ? jointsFromBody(npc.fig, a.body, pose) : solvePose(npc.fig, pose);
     const enriched = { ...pose, head: joints.head, chest: joints.chest };
     drawJoints(d, npc.fig, npc.character, npc.body, joints, { pose: enriched, past: () => enriched, wind: [0.35, 0, 0.15] });
     if (drawHeld && a.holding && joints.handR) drawHeld(a.holding, [joints.handR[0], joints.handR[1] - 0.04, joints.handR[2]], a.yaw);

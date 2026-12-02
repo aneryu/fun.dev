@@ -4,7 +4,8 @@
 
 const LAYER_STATIC = 0;
 const LAYER_MOVING = 1;
-const NUM_LAYERS = 2;
+export const LAYER_RAGDOLL = 2; // body parts: hit scenery, props and you, not each other's limbs
+const NUM_LAYERS = 3;
 
 export const GRAVITY = -15;
 export const PLAYER_RADIUS = 0.36;
@@ -20,11 +21,14 @@ export function createJoltPhysics(Jolt) {
   const pairFilter = new Jolt.ObjectLayerPairFilterTable(NUM_LAYERS);
   pairFilter.EnableCollision(LAYER_STATIC, LAYER_MOVING);
   pairFilter.EnableCollision(LAYER_MOVING, LAYER_MOVING);
+  pairFilter.EnableCollision(LAYER_STATIC, LAYER_RAGDOLL);
+  pairFilter.EnableCollision(LAYER_MOVING, LAYER_RAGDOLL);
   const bpStatic = new Jolt.BroadPhaseLayer(0);
   const bpMoving = new Jolt.BroadPhaseLayer(1);
   const bpInterface = new Jolt.BroadPhaseLayerInterfaceTable(NUM_LAYERS, 2);
   bpInterface.MapObjectToBroadPhaseLayer(LAYER_STATIC, bpStatic);
   bpInterface.MapObjectToBroadPhaseLayer(LAYER_MOVING, bpMoving);
+  bpInterface.MapObjectToBroadPhaseLayer(LAYER_RAGDOLL, bpMoving);
   const settings = new Jolt.JoltSettings();
   settings.mMaxWorkerThreads = 0;
   settings.mObjectLayerPairFilter = pairFilter;
@@ -72,6 +76,8 @@ export function createJoltPhysics(Jolt) {
 
   const api = {
     Jolt,
+    // Low-level access for the body module (ragdolls) — same instances the rest uses.
+    raw: { Jolt, jolt, system, bodies, gravity },
     addStaticBox({ center, half }) {
       createBody(boxShape(half), center, null, Jolt.EMotionType_Static, LAYER_STATIC);
     },
@@ -130,6 +136,36 @@ export function createJoltPhysics(Jolt) {
       bodies.RemoveBody(dynamics[i].bodyId);
       bodies.DestroyBody(dynamics[i].bodyId);
       dynamics.splice(i, 1);
+    },
+
+    setVelocity(id, v) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return;
+      tmpV.Set(v[0], v[1], v[2]);
+      bodies.SetLinearVelocity(b.bodyId, tmpV);
+      bodies.ActivateBody(b.bodyId);
+    },
+
+    setPosition(id, at) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return;
+      tmpR.Set(at[0], at[1], at[2]);
+      bodies.SetPosition(b.bodyId, tmpR, Jolt.EActivation_Activate);
+    },
+
+    dampSpin(id, k) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return;
+      const w = bodies.GetAngularVelocity(b.bodyId);
+      tmpV.Set(w.GetX() * k, w.GetY() * k, w.GetZ() * k);
+      bodies.SetAngularVelocity(b.bodyId, tmpV);
+    },
+
+    addImpulse(id, imp) {
+      const b = dynamics.find((d) => d.id === id);
+      if (!b) return;
+      tmpV.Set(imp[0], imp[1], imp[2]);
+      bodies.AddImpulse(b.bodyId, tmpV);
     },
 
     bodyVelocity(id) {

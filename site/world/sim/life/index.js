@@ -16,6 +16,11 @@ import { installSocial } from "./social.js";
 import { installActions } from "./actions.js";
 import { installTrouble } from "./trouble.js";
 import { installPlay } from "./play.js";
+import { installBodies } from "../body/manager.js";
+import { installPlayerBody } from "./player-body.js";
+import { installHands } from "./hands.js";
+import { installCombat } from "./combat.js";
+import { installBreakables } from "./breakables.js";
 
 export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } = {}) {
   const L = createContext(sim, nav, physics);
@@ -31,6 +36,11 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
   installActions(L);
   installTrouble(L);
   installPlay(L, keepsakes);
+  installBodies(L);
+  installPlayerBody(L);
+  installHands(L);
+  installCombat(L);
+  installBreakables(L);
 
   // 10 Hz: decisions.
   L.think = () => {
@@ -43,6 +53,8 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
     L.ownersReclaim();
     L.troubleThink();
     L.rideTick();
+    L.bodiesThink();
+    L.combatThink();
     for (const a of L.agents.values()) {
       if (a.goal?.activity === "sleep" && a.mode === "sit" && !a.emote) L.emote(a.id, "💤", 600);
       if (a.emote && sim.tick > a.emoteUntil) a.emote = null;
@@ -54,6 +66,11 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
   L.step = (dt) => {
     L.bus = L.busAt(L.hour());
     L.stepAgents(dt);
+    L.bodiesStep(dt);
+    L.playerBodyStep(dt);
+    L.handsStep(dt);
+    L.combatStep(dt);
+    L.breakablesStep();
     L.stepDuck(dt);
     L.checkHits();
     L.balloonTick();
@@ -78,11 +95,14 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
       trouble: L.troubleSnapshot(),
       play: L.playSnapshot(),
       player: {
-        hand: L.player.hand ? { id: L.player.hand, kind: L.items.get(L.player.hand)?.kind } : null,
+        hand: L.player.hand ? { id: L.player.hand, kind: L.items.get(L.player.hand)?.kind, cls: L.player.grip?.cls || "light" } : null,
         pockets: L.player.pockets.map((id) => (id ? { id, kind: L.items.get(id)?.kind } : null)),
         topics: [...L.player.topics],
         coins: L.player.coins,
         talkingTo: L.player.talkingTo,
+        body: L.playerBodySnapshot(),
+        blocking: L.player.blocking,
+        collar: L.player.collar?.id || null,
         seated: L.player.seated ? { id: L.player.seated.id, yaw: L.player.seated.seat.yaw } : null,
       },
     };

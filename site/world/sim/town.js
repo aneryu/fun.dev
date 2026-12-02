@@ -57,6 +57,9 @@ export const ITEM_KINDS = {
   crumbs: { name: { zh: "一撮面包屑", en: "Some crumbs" }, tags: ["duckFood", "crumbs"], size: [0.12, 0.01, 0.12], mass: 0.02, pocket: false },
   receipt: { name: { zh: "一张收据", en: "A receipt" }, tags: ["paper"], size: [0.12, 0.005, 0.08], mass: 0.01, pocket: true },
   waterBalloon: { name: { zh: "水气球", en: "Water balloon" }, tags: ["wet", "throwable"], size: [0.16, 0.16, 0.16], mass: 0.4, pocket: false },
+  crate: { name: { zh: "纸板箱", en: "Cardboard box" }, tags: ["box", "breakable"], size: [0.6, 0.6, 0.6], mass: 14, pocket: false },
+  bigCrate: { name: { zh: "大纸板箱", en: "Big cardboard box" }, tags: ["box", "breakable"], size: [0.7, 0.7, 0.7], mass: 24, pocket: false },
+  shard: { name: { zh: "一片纸板", en: "A piece of cardboard" }, tags: ["light", "piece"], size: [0.3, 0.03, 0.25], mass: 0.4, pocket: false },
   floatRing: { name: { zh: "游泳圈", en: "Swim ring" }, tags: ["light"], size: [0.6, 0.15, 0.6], mass: 0.3, pocket: false },
 };
 

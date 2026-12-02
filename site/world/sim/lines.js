@@ -81,6 +81,11 @@ export const LINES = {
   "visitor:painter-lin": L("「别看！还没画好！」", "\"Don't look! It's not finished!\"", { emote: "!" }),
 
   // ---- P3: trouble, patrol, keepsakes, play ----
+  collared: L("「喂喂喂！放手！」", "\"Hey hey hey! Let go!\"", { emote: "!" }),
+  wriggleFree: L("「挣开了！」", "\"Got free!\"", { emote: "💢" }),
+  giveUp: L("「不打了不打了！」", "\"Okay, okay, I give up!\"", { emote: "💧" }),
+  reportToGu: L("「我要报告巡逻员！」", "\"I'm reporting this to the patrol!\"", { emote: "!" }),
+  takeThat: L("「吃我一推！」", "\"Take that!\"", { emote: "💢" }),
   sawThat: L("「喂！你在干什么！」", "\"Hey! What do you think you're doing!\"", { emote: "!" }),
   noiseComplaint: L("「大半夜的，安静点！」", "\"It's the middle of the night — keep it down!\"", { emote: "💢" }),
   patrolComing: L("（远处一声哨响）「哔——！谁在捣乱？」", "(a whistle in the distance) \"Phweeet! Who's making trouble?\"", { emote: "!" }),

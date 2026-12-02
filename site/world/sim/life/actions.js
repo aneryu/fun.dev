@@ -67,24 +67,23 @@ export function installActions(L) {
     if (item.holder !== null) return fail("notFree");
     const p = L.itemPos(item);
     if (!p || !reachable(p[0], p[2])) return;
-    L.giveTo(item, "player");
+    L.grip(item);
   }
 
   function release(speed, yaw, pitch) {
     const itemId = L.player.hand;
     if (!itemId) return fail("emptyHands");
     const item = L.items.get(itemId);
-    const p = L.playerPos();
+    const g = L.player.grip;
+    // Heavier things don't fly far: a throw's speed falls with weight.
+    const mass = g?.mass ?? 1;
+    const s = speed > 0 ? Math.min(speed, 14 / Math.sqrt(Math.max(0.3, mass))) : 0;
     const fx = Math.sin(yaw) * Math.cos(pitch);
     const fy = Math.sin(pitch);
     const fz = Math.cos(yaw) * Math.cos(pitch);
-    // Let go in front of you — never inside a wall.
-    const ahead = L.walls(p.x, p.z, p.x + fx * 0.55, p.z + fz * 0.55) > 0 ? 0.1 : 0.55;
-    const at = [p.x + fx * ahead, p.y + (speed > 0 ? 1.35 : 0.9), p.z + fz * ahead];
-    const vel = speed > 0 ? [fx * speed, fy * speed + 2.0, fz * speed] : [0, 0, 0];
-    L.dropItem(item, at, vel);
-    if (speed > 4) L.flying.set(itemId, { until: sim.tick + 120, hit: new Set() });
-    item.thrownBy = speed > 0 ? "player" : null;
+    L.ungrip(s > 0 ? [fx * s, fy * s + 2.0, fz * s] : null);
+    if (s > 4) L.flying.set(itemId, { until: sim.tick + 120, hit: new Set() });
+    item.thrownBy = s > 0 ? "player" : null;
   }
 
   function stow(slot) {
@@ -92,8 +91,16 @@ export function installActions(L) {
     const hand = pl.hand;
     if (hand && !ITEM_KINDS[L.items.get(hand).kind].pocket) return fail("tooBig");
     const cur = pl.pockets[slot];
+    // Into the pocket: out of the world. Out of the pocket: into your grip.
+    if (hand) {
+      const it = L.items.get(hand);
+      L.physics.removeDynamic(hand);
+      L.player.grip = null;
+      it.holder = "pocket";
+    }
     pl.pockets[slot] = hand;
-    pl.hand = cur;
+    pl.hand = null;
+    if (cur) L.grip(L.items.get(cur));
   }
 
   // ---- people -----------------------------------------------------------------------------------
@@ -129,7 +136,9 @@ export function installActions(L) {
     if (!a || a.mode === "hidden" || !reachable(a.x, a.z, REACH + 0.15)) return;
     const p = L.playerPos();
     const d = Math.hypot(a.x - p.x, a.z - p.z) || 1;
-    a.stumble = { vx: ((a.x - p.x) / d) * 2.6, vz: ((a.z - p.z) / d) * 2.6, until: sim.tick + 30, ticks: 30 };
+    // A two-handed shove into their chest: their body takes it (stagger, maybe a fall).
+    const ok = L.bodyImpulse(a, [((a.x - p.x) / d) * 95, 8, ((a.z - p.z) / d) * 95], "torso");
+    if (!ok) a.stumble = { vx: ((a.x - p.x) / d) * 2.6, vz: ((a.z - p.z) / d) * 2.6, until: sim.tick + 30, ticks: 30 };
     if (a.mode === "sit") a.mode = "stand";
     L.disengage(a);
     L.onShoved(a);
@@ -230,7 +239,14 @@ export function installActions(L) {
     switch (msg.verb) {
       case "pickup": return pickup(msg.target);
       case "drop": return release(0, msg.yaw, msg.pitch);
-      case "throw": return release(Math.min(11, 3 + msg.charge * 8), msg.yaw, msg.pitch);
+      case "throw":
+        // Holding someone by the collar: throw them instead.
+        if (L.throwCollared()) return;
+        return release(Math.min(11, 3 + msg.charge * 8), msg.yaw, msg.pitch);
+      case "shove": return L.shove();
+      case "kick": return L.kick(msg.charge || 0);
+      case "block": return L.setBlock(msg.on);
+      case "collar": return L.grabCollar();
       case "stow": return stow(msg.slot);
       case "talk": return talk(msg.target);
       case "endTalk": {
@@ -241,7 +257,7 @@ export function installActions(L) {
       }
       case "give": return give(msg.target);
       case "say": return sayTopic(msg.target, msg.topic);
-      case "push": return push(msg.target);
+      case "push": return L.shove();
       case "shout": return shout();
       case "buyCoffee": return buyCoffee();
       case "croissant": return takeCroissant();

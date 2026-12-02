@@ -22,6 +22,7 @@ import { availableActions, createActionBar } from "./client/actions-bar.js";
 import { createDialogue } from "./client/dialogue.js";
 import { createChrome } from "./client/chrome.js";
 import { buildFrame } from "./client/frame.js";
+import { createHands } from "./client/hands.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -93,10 +94,15 @@ export async function bootWorld() {
 
   // ---- actions --------------------------------------------------------------------------------
   let focus = null;
+  const hands = createHands();
+  const nowS = () => performance.now() / 1000;
   let throwFrom = null;
+  let attackFrom = null;
+  let blocking = false;
   const yp = () => ({ yaw: view.yaw, pitch: view.pitch });
   function interact(f) {
     if (!f) return;
+    hands.play("reach", nowS());
     if (f.kind === "agent") {
       dialogue.talk(f.npcId);
       releasePointer();
@@ -128,13 +134,44 @@ export async function bootWorld() {
       case "throwEnd":
         if (throwFrom === null) return;
         act({ verb: "throw", charge: Math.min(1, (performance.now() - throwFrom) / 1000), ...yp() });
+        hands.play("throw", nowS());
         throwFrom = null;
         return;
-      case "give": return agent && act({ verb: "give", target: agent });
-      case "push": return agent && act({ verb: "push", target: agent });
+      case "give":
+        hands.play("reach", nowS());
+        return agent && act({ verb: "give", target: agent });
+      case "push":
+        hands.play("push", nowS());
+        return agent && act({ verb: "push", target: agent });
       case "shout": return act({ verb: "shout" });
       case "stand": return act({ verb: "stand" });
       case "doodle": return act({ verb: "doodle", ...yp() });
+      case "collar": return act({ verb: "collar" });
+      case "shove":
+        hands.play("push", nowS());
+        return act({ verb: "shove" });
+      // Left button: tap = shove, hold & release = kick (the longer, the harder).
+      case "attackStart":
+        attackFrom = performance.now();
+        return;
+      case "attackEnd":
+      case "kickEnd": {
+        if (attackFrom === null) return;
+        const held = (performance.now() - attackFrom) / 1000;
+        attackFrom = null;
+        if (held < 0.22 && id === "attackEnd") {
+          hands.play("push", nowS());
+          return act({ verb: "shove" });
+        }
+        hands.play("kick", nowS());
+        return act({ verb: "kick", charge: Math.min(1, held / 0.8) });
+      }
+      case "blockStart":
+        blocking = true;
+        return act({ verb: "block", on: true });
+      case "blockEnd":
+        blocking = false;
+        return act({ verb: "block", on: false });
       case "harmonica": return act({ verb: "harmonica" });
       case "pocket1":
       case "pocket2":
@@ -187,7 +224,7 @@ export async function bootWorld() {
     canPlay,
     onAction,
     // Send movement the moment it changes (not on the next frame) so stops are crisp.
-    onMove: () => sim?.input({ ...input.move(), yaw: view.yaw, frozen: false }),
+    onMove: () => sim?.input({ ...input.move(), yaw: view.yaw, pitch: view.pitch, frozen: false }),
   });
   const actionBar = createActionBar({ el: dom.actions, isTouch, onAction });
 
@@ -329,6 +366,8 @@ export async function bootWorld() {
       life = snap.life;
       Object.assign(state, life.world, { bus: life.bus, duck: life.duck, board: life.board, cafeOpen: life.cafeOpen });
       view.follow(snap.player, life.player.seated, dt, reducedMotion);
+      view.bodyFx = life.player.body || view.bodyFx;
+      document.body.classList.toggle("dazed", Boolean(life.player.body?.dazed));
       const events = sim.drainEvents();
       if (events.length) {
         const talking = dialogue.talkingTo;
@@ -341,6 +380,7 @@ export async function bootWorld() {
           }
           if (e.type === "splash") splashes.push({ at: e.at, until: performance.now() + 1500 });
           if (e.type === "bubble" && e.key === "patrolCaught") hud.toast(c.caught, 4000);
+          if (e.type === "dazed") hud.toast(c.dazed, 3500);
         }
         dialogue.onEvents(events);
       }
@@ -363,7 +403,7 @@ export async function bootWorld() {
     // Movement intent → simulation (moving while seated stands you up).
     const move = input.move();
     if (life?.player.seated && (Math.abs(move.forward) > 0.1 || Math.abs(move.right) > 0.1 || move.jump)) act({ verb: "stand" });
-    sim.input({ ...move, yaw: view.yaw, frozen: false });
+    sim.input({ ...move, yaw: view.yaw, pitch: view.pitch, frozen: false });
 
     // Where you are, what you're looking at, what you can do.
     const house = houseAt(view.x, view.z);
@@ -373,7 +413,7 @@ export async function bootWorld() {
     const interactables = gatherInteractables(state, time, life, snap?.bodyMap || new Map(), view, lang, c);
     focus = canPlay() ? pickFocus(view, interactables, isTouch ? 0.4 : 0.62) : null;
     dom.reticle.classList.toggle("focused", Boolean(focus));
-    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes }) : []);
+    actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes, collar: life?.player.collar, touch: isTouch }) : []);
 
     const aspect = dom.canvas.width / Math.max(1, dom.canvas.height);
     const env = skyAt(hour);
@@ -389,6 +429,10 @@ export async function bootWorld() {
       staticLayer,
       talkingTo: dialogue.talkingTo,
       splashes: splashes.filter((s) => s.until > performance.now()),
+      hands,
+      now: nowS(),
+      charge: throwFrom === null ? 0 : (performance.now() - throwFrom) / 1000,
+      blocking,
     });
     while (splashes.length && splashes[0].until < performance.now()) splashes.shift();
     if (life) {

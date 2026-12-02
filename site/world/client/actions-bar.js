@@ -4,7 +4,7 @@
 import { itemName } from "../items-view.js";
 
 // -> [{ id, key, label, hold? }] in display order.
-export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [] }) {
+export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [], collar = null, touch = false }) {
   const a = copy.actions;
   const out = [];
   if (seated) out.push({ id: "stand", key: "Space", label: a.stand });
@@ -12,7 +12,9 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
     if (focus.kind === "agent") {
       out.push({ id: "interact", key: "E", label: `${a.talk} · ${focus.name}` });
       if (hand) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
-      out.push({ id: "push", key: "R", label: a.push });
+      out.push({ id: "shove", key: "🖱左", label: a.push });
+      out.push({ id: "kick", key: "按住🖱左", label: a.kick, hold: "attack" });
+      if (!hand) out.push({ id: "collar", key: "C", label: a.collar });
     } else if (focus.kind === "seat") {
       if (!seated) out.push({ id: "interact", key: "E", label: focus.label[lang] || focus.label.zh });
     } else {
@@ -21,8 +23,10 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
   }
   if (hand && !seated) {
     out.push({ id: "drop", key: "Q", label: a.drop });
-    out.push({ id: "throw", key: "F", label: a.throw, hold: true });
+    out.push({ id: "throw", key: "F", label: a.throw, hold: "throw" });
   }
+  if (collar) out.push({ id: "throw", key: "F", label: a.throwPerson, hold: "throw" });
+  if (touch && !seated) out.push({ id: "block", key: "🖱右", label: a.block, hold: "block" });
   // Keepsake abilities are always at hand once you have them.
   if (!seated && keepsakes.includes("brush")) out.push({ id: "doodle", key: "B", label: a.doodle });
   if (keepsakes.includes("harmonica")) out.push({ id: "harmonica", key: "H", label: a.harmonica });
@@ -52,17 +56,18 @@ export function createActionBar({ el, isTouch, onAction }) {
         label.textContent = act.label;
         btn.appendChild(label);
         if (act.hold) {
+          // Hold-to-charge buttons: throw / kick (attack) / block.
           btn.addEventListener("pointerdown", (e) => {
             e.preventDefault();
             e.stopPropagation();
             btn.classList.add("charging");
-            onAction("throwStart");
+            onAction(`${act.hold}Start`);
           });
           for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
             btn.addEventListener(ev, () => {
               if (!btn.classList.contains("charging")) return;
               btn.classList.remove("charging");
-              onAction("throwEnd");
+              onAction(act.hold === "attack" ? "kickEnd" : `${act.hold}End`);
             });
           }
         } else {

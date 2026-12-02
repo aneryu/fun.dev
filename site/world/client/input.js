@@ -26,6 +26,7 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     Digit2: "pocket2",
     Digit3: "pocket3",
     KeyB: "doodle",
+    KeyC: "collar",
     KeyH: "harmonica",
   };
   window.addEventListener("keydown", (e) => {
@@ -64,7 +65,9 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     if (!canPlay()) return;
     if (e.pointerType === "mouse") {
       if (document.pointerLockElement === canvas) {
-        onAction("interact");
+        // GTA-style: left button attacks (tap shove / hold-release kick), right button blocks.
+        if (e.button === 0) onAction("attackStart");
+        if (e.button === 2) onAction("blockStart");
         return;
       }
       mouseDrag = [e.clientX, e.clientY];
@@ -120,6 +123,10 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
   function endPointer(e, cancelled) {
     if (e.pointerType === "mouse") {
       mouseDrag = null;
+      if (document.pointerLockElement === canvas) {
+        if (e.button === 0) onAction("attackEnd");
+        if (e.button === 2) onAction("blockEnd");
+      }
       return;
     }
     const t = touches.get(e.pointerId);
@@ -130,6 +137,7 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
   }
   window.addEventListener("pointerup", (e) => endPointer(e, false));
   window.addEventListener("pointercancel", (e) => endPointer(e, true));
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   // Stop iOS pinch / double-tap zoom from hijacking the game view.
   document.addEventListener("gesturestart", (e) => e.preventDefault());
 

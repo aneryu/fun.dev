@@ -1,0 +1,184 @@
+// Balance-based fighting (docs/town-life-design.md §0.6). No hit points: every blow spends the
+// target's balance — a stagger, a fall; knocked down twice and they give up. You work the same
+// way (player-body.js): blocked blows barely move you, unblocked ones knock you about.
+//
+// Your moves: shove (tap), kick (hold & release: stronger), grab a collar (drag, then throw),
+// block (hold). Residents answer by temperament: brawlers fight back, the timid run, Exact calls
+// Patrol Gu; Gu himself can't be knocked over.
+
+import { REACH } from "../town.js";
+
+const BRAWLERS = new Set(["sunny", "cool", "drama", "painter-lin", "courier-zip"]);
+const SHOVE = 95; // N·s into their chest
+const KICK_MIN = 120;
+const KICK_MAX = 260;
+
+export function installCombat(L) {
+  const { sim, physics } = L;
+  L.player.blocking = false;
+  L.player.collar = null; // { id, until }
+  const kickReady = { at: 0 };
+  const fights = new Map(); // agentId -> { downs, until, nextBlow }
+
+  const ahead = (range) => {
+    const p = L.playerPos();
+    const yaw = sim.input.yaw;
+    return { p, fx: Math.sin(yaw), fz: Math.cos(yaw), range };
+  };
+
+  // The person or thing your blow lands on: nearest within reach, roughly in front.
+  function target(range) {
+    const { p, fx, fz } = ahead(range);
+    let best = null;
+    for (const a of L.agents.values()) {
+      if (a.mode === "hidden") continue;
+      const dx = a.x - p.x;
+      const dz = a.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range || d < 0.05) continue;
+      if ((dx * fx + dz * fz) / d < 0.55) continue;
+      if (L.walls(p.x, p.z, a.x, a.z)) continue;
+      if (!best || d < best.d) best = { kind: "agent", a, d };
+    }
+    for (const it of L.items.values()) {
+      if (it.holder !== null) continue;
+      const q = physics.bodyPosition(it.id);
+      if (!q) continue;
+      const dx = q[0] - p.x;
+      const dz = q[2] - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range || d < 0.05 || (dx * fx + dz * fz) / d < 0.55 || q[1] > p.y + 1.6) continue;
+      if (!best || d < best.d) best = { kind: "item", it, d };
+    }
+    return best;
+  }
+
+  function struck(a, imp) {
+    if (a.id === "patrol") {
+      // Gu doesn't go over. He grabs you instead.
+      L.say("patrol", "patrolStop", { range: 20 });
+      L.trouble.points = Math.max(L.trouble.points, 3);
+      return;
+    }
+    L.bodyImpulse(a, imp, "torso");
+    L.onShoved(a); // grudge, witnesses, trouble
+    const f = fights.get(a.id) || { downs: 0, until: 0, nextBlow: 0 };
+    f.until = sim.tick + 60 * 20;
+    fights.set(a.id, f);
+  }
+
+  L.shove = () => {
+    const t = target(REACH + 0.2);
+    if (!t) return L.fail("nothingThere");
+    const { fx, fz } = ahead(0);
+    if (t.kind === "agent") struck(t.a, [fx * SHOVE, 10, fz * SHOVE]);
+    else physics.addImpulse(t.it.id, [fx * 25, 6, fz * 25]);
+  };
+
+  L.kick = (charge = 0) => {
+    if (sim.tick < kickReady.at) return;
+    kickReady.at = sim.tick + 36;
+    const t = target(REACH + 0.35);
+    const { fx, fz } = ahead(0);
+    const power = KICK_MIN + (KICK_MAX - KICK_MIN) * Math.min(1, charge);
+    if (!t) return;
+    if (t.kind === "agent") struck(t.a, [fx * power, power * 0.18, fz * power]);
+    else {
+      L.physics.addImpulse(t.it.id, [fx * power * 0.12, power * 0.05, fz * power * 0.12]);
+      L.onKickItem?.(t.it, power);
+    }
+  };
+
+  L.setBlock = (on) => {
+    L.player.blocking = Boolean(on);
+  };
+
+  // Grab someone by the collar: they come along (dragged) until you let go or throw them.
+  L.grabCollar = () => {
+    if (L.player.collar) {
+      L.player.collar = null;
+      return;
+    }
+    if (L.player.hand) return L.fail("handsFull");
+    const t = target(REACH);
+    if (!t || t.kind !== "agent" || t.a.id === "patrol") return L.fail("nothingThere");
+    L.player.collar = { id: t.a.id, until: sim.tick + 60 * 3 };
+    L.bodyImpulse(t.a, [0, 5, 0], "torso");
+    L.say(t.a.id, "collared");
+  };
+  L.throwCollared = () => {
+    const c = L.player.collar;
+    if (!c) return false;
+    const a = L.agent(c.id);
+    const { fx, fz } = ahead(0);
+    L.player.collar = null;
+    if (a) struck(a, [fx * 170, 30, fz * 170]);
+    return true;
+  };
+
+  // Each tick: the collared person is pulled along (they struggle free after a few seconds),
+  // brawlers fight back, beaten ones give up.
+  L.combatStep = () => {
+    const c = L.player.collar;
+    if (c) {
+      const a = L.agent(c.id);
+      const e = L.activeBodies.get(c.id);
+      const p = L.playerPos();
+      if (!a || !e || sim.tick > c.until) {
+        L.player.collar = null;
+        if (a) L.say(a.id, "wriggleFree");
+      } else {
+        const { fx, fz } = ahead(0);
+        const tx = p.x + fx * 0.7;
+        const tz = p.z + fz * 0.7;
+        const pp = e.rd.pelvisPos();
+        e.rd.push([(tx - pp[0]) * 6, 0, (tz - pp[2]) * 6], "torso");
+      }
+    }
+  };
+
+  L.combatThink = () => {
+    const p = L.playerPos();
+    for (const [id, f] of fights) {
+      const a = L.agent(id);
+      const e = L.activeBodies.get(id);
+      if (!a || sim.tick > f.until) {
+        fights.delete(id);
+        continue;
+      }
+      // Count their trips to the floor.
+      const state = e?.bal.state;
+      if (state === "down" && f.lastState !== "down") f.downs++;
+      f.lastState = state;
+      if (f.downs >= 2 && !f.gaveUp) {
+        f.gaveUp = true;
+        L.say(id, "giveUp");
+        a.grudgeUntil = sim.tick + 60 * 60;
+        continue;
+      }
+      if (f.gaveUp || a.bodyBusy) continue;
+      if (a.id === "timid") continue; // ran (social.js)
+      if (a.id === "exact") {
+        L.once(`exactReports:${Math.floor(sim.tick / 3600)}`, () => {
+          L.say("exact", "reportToGu");
+          L.trouble.points = Math.max(L.trouble.points, 3);
+        });
+        continue;
+      }
+      if (!BRAWLERS.has(id)) continue;
+      // Brawlers come at you and shove back.
+      const d = Math.hypot(a.x - p.x, a.z - p.z);
+      if (d > 1.1) {
+        if (!a.path || a.goal?.activity !== "brawl") L.goTo(a, { at: [p.x, p.z] }, "brawl", { run: true });
+      } else if (sim.tick > f.nextBlow) {
+        f.nextBlow = sim.tick + 60 * 1.1;
+        f.blows = (f.blows || 0) + 1;
+        a.yaw = Math.atan2(p.x - a.x, p.z - a.z);
+        // Every third blow is a big one (knocks you down unless you block).
+        const power = f.blows % 3 === 0 ? 125 : 70;
+        L.hitPlayer([((p.x - a.x) / d) * power, ((p.z - a.z) / d) * power], { from: a });
+        L.say(id, "takeThat");
+      }
+    }
+  };
+}

@@ -6,6 +6,9 @@
 import { LINES } from "../lines.js";
 import { ROW_HOUSES, houseAt, houseGeometry } from "../../houses.js";
 import { BUS_DOOR } from "./agents.js";
+import { ITEM_KINDS } from "../town.js";
+
+const ITEM_MASS = (item) => ITEM_KINDS[item.kind]?.mass ?? 0.3;
 
 const HOMES = { A: "gloomy", B: "courier-zip", C: "exact", D: "barista-milo", E: "painter-lin" };
 const EASEL_BANK = [-17.3, -8.5];
@@ -175,6 +178,10 @@ export function installSocial(L) {
 
   L.onHit = (a, item) => {
     const wet = item.tags.includes("wet");
+    // The blow itself: momentum of the thrown thing into their body.
+    const v = L.physics.bodyVelocity(item.id);
+    const m = ITEM_MASS(item);
+    if (v) L.bodyImpulse(a, [v[0] * m * 1.5, 0, v[2] * m * 1.5], "torso");
     if (wet) {
       a.wetUntil = L.hour() + 0.5;
       L.burstBalloon(item, [a.x, a.y + 1.2, a.z]);

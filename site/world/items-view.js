@@ -50,6 +50,11 @@ export function drawItem(d, kind, pos, yaw = 0, s = 1) {
     case "receipt":
       d.box({ at: at(0, -0.002, 0), size: [0.12 * s, 0.004 * s, 0.08 * s], yaw, fill: paper }, { width: 0.4 });
       break;
+    case "crate":
+    case "bigCrate":
+    case "shard":
+      // Drawn as oriented boxes by the frame (they tumble); see client/frame.js.
+      break;
     case "waterBalloon":
       d.ball(at(0, 0, 0), 0.08 * s, { fill: tint(PALETTE.blue, 0.7, paper) }, { width: 0.5 });
       break;
