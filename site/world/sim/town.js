@@ -16,7 +16,7 @@ const house = (id) => {
 export const PLACES = {
   home: { at: [-6, -5.4] },
   homeDoor: { at: [-6, -1.2] },
-  stop: { at: [5.0, 1.0], yaw: Math.PI },
+  stop: { at: [5.0, 1.9], yaw: Math.PI }, // on the platform in front of the shelter
   stopBench: { at: [5.3, 0.6], yaw: Math.PI, sit: true },
   postbox: { at: [-1.2, 1.7], yaw: -Math.PI / 2 },
   lampW8: { at: [-8.0, 3.0] },
@@ -164,6 +164,7 @@ export const SCHEDULES = {
 };
 
 export function resolvePlace(name) {
+  if (typeof name !== "string") return name; // already { at, yaw? }
   const [a, b] = name.split(".");
   const p = PLACES[a];
   if (!b) return p;
@@ -179,3 +180,21 @@ export const SHOUT_RANGE = 20; // m
 export const SIGHT_RANGE = 22; // m
 export const SIGHT_COS = 0.5; // ±60° field of view (≈120°)
 export const CAFE_COUNTER = { at: [14.95, -9.2], half: [0.3, 0.7], top: 0.95, serve: [15.75, -9.2] };
+
+// Residents made in /characters: background routines from their role's home zone.
+export const CUSTOM_SPOTS = {
+  plaza: [[8.6, -3.2], [14.2, -3.4], [17.5, -8.2], [7.5, -13.6], [13.8, -14.0]],
+  street: [[-4.2, 1.1], [10.5, 1.1], [-11.5, 1.1], [15.5, 1.1], [-15.5, 1.1]],
+  park: [[-22.2, -8.2], [-12.2, -8.0], [-22.2, -11.5], [-15.5, -16.0], [-20.5, -5.0]],
+  terrace: [[5.4, -25.2], [-5.2, -21.5], [2.8, -25.6], [6.8, -23.5], [-1.2, -25.8]],
+};
+export function customSchedule(zone, index) {
+  const spots = CUSTOM_SPOTS[zone] || CUSTOM_SPOTS.plaza;
+  const at = spots[index % spots.length];
+  return [
+    { at: 6.0, place: { at }, activity: "stand" },
+    { at: 11.5 + (index % 3) * 0.3, place: { at }, activity: "stroll" },
+    { at: 17.5, place: { at }, activity: "stand" },
+    { at: 19.6 + (index % 2) * 0.5, place: "stop", activity: "ride" },
+  ];
+}

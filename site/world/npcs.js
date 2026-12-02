@@ -12,7 +12,7 @@ import {
   normalizeRecipe,
   randomizeRecipe,
 } from "../show/character.js";
-import { EYE_HEIGHT } from "./engine.js";
+import { EYE_HEIGHT } from "./client/view.js";
 
 const UP = [0, 1, 0];
 export const CUSTOM_CITIZENS_KEY = "fundev-custom-citizens";
@@ -614,41 +614,7 @@ export function npcPoseAt(npc, t, player, activeTalkId = null) {
   return pose;
 }
 
-export function npcInteractables(t, player, activeTalkId = null, skip = null) {
-  return NPCS.filter((npc) => !npc.simOnly && !(skip && skip.has(npc.id))).map((npc) => {
-    const pose = npcPoseAt(npc, t, player, activeTalkId);
-    const role = getRole(npc.role);
-    return {
-      id: `npc-${npc.id}`,
-      npcId: npc.id,
-      kind: "npc",
-      pos: [pose.pelvis[0], pose.pelvis[1] + 0.55, pose.pelvis[2]],
-      radius: 3.1,
-      label: {
-        zh: `和「${npc.character.name.zh}」（${role.name.zh}）聊聊`,
-        en: `Talk to ${npc.character.name.en} (${role.name.en})`,
-      },
-      dialogue: npc.dialogue,
-    };
-  });
-}
 
-export function npcColliders(t, activeTalkId = null, skip = null) {
-  const r = 0.28;
-  return NPCS.filter((npc) => !npc.simOnly && !(skip && skip.has(npc.id))).map((npc) => {
-    const pose = npcPoseAt(npc, t, null, activeTalkId);
-    const yBase = npc.y ?? npc.basePos?.[1] ?? 0;
-    return {
-      id: `npc-${npc.id}`,
-      x0: pose.pelvis[0] - r,
-      x1: pose.pelvis[0] + r,
-      z0: pose.pelvis[2] - r,
-      z1: pose.pelvis[2] + r,
-      yMin: yBase,
-      yMax: yBase + 1.85,
-    };
-  });
-}
 
 // Level of detail: full figures within 15 m, medium to 40 m, simplified (fewer segments, no motion
 // trails) out to 90 m, nothing beyond; figures behind the camera are skipped.

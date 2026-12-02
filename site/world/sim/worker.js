@@ -20,7 +20,7 @@ let carry = 0;
 async function init(msg) {
   const Jolt = await loadJolt();
   const physics = createJoltPhysics(Jolt);
-  sim = createSim(physics, { startHour: DAY_START, seed: msg.seed, spawn: msg.spawn });
+  sim = createSim(physics, { startHour: DAY_START, seed: msg.seed, spawn: msg.spawn, customs: msg.customs || [] });
   // Replay the day from 06:00 up to the entry hour so the town is in the right state.
   const t0 = performance.now();
   sim.fastForwardTo(msg.startHour);

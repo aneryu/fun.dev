@@ -2,7 +2,7 @@
 // through you or each other (R-不穿人), stopping to talk (R-会理人), boarding and leaving the bus
 // at the stop (R-上下车), sleeping where you can see them (R-睡觉), staggering when shoved.
 
-import { BUS, PLACES, SCHEDULES, resolvePlace } from "../town.js";
+import { BUS, PLACES, SCHEDULES, customSchedule, resolvePlace } from "../town.js";
 import { findPath, isBlocked, navHeight } from "../nav.js";
 
 const WALK = 1.35;
@@ -15,8 +15,12 @@ export const DRIVER_SPOT = [BUS.stopX + 3.2, BUS.z - 1.55]; // Mr. Song stands b
 export function installAgents(L) {
   const { sim, nav } = L;
 
-  for (const id of Object.keys(SCHEDULES)) {
-    const first = resolvePlace(SCHEDULES[id][0].place);
+  const schedules = { ...SCHEDULES };
+  (L.customs || []).forEach((c, i) => {
+    schedules[c.id] = customSchedule(c.zone, i);
+  });
+  for (const id of Object.keys(schedules)) {
+    const first = resolvePlace(schedules[id][0].place);
     L.agents.set(id, {
       id,
       x: first.at[0],
@@ -30,7 +34,7 @@ export function installAgents(L) {
       pathIdx: 0,
       entry: -1,
       goal: null,
-      plan: SCHEDULES[id].map((e) => ({ ...e })),
+      plan: schedules[id].map((e) => ({ ...e })),
       emote: null,
       emoteUntil: 0,
       stumble: null,
@@ -66,6 +70,11 @@ export function installAgents(L) {
   function route(a) {
     const g = a.goal;
     a.path = findPath(nav, [a.x, a.z], g.at);
+    // Sitting down: the seat itself is inside its bench/chair, so step onto it at the end.
+    if (a.path && (g.sit || g.activity === "sit" || g.activity === "sleep")) {
+      const end = a.path[a.path.length - 1];
+      if (Math.hypot(end[0] - g.at[0], end[1] - g.at[1]) > 0.05) a.path.push([g.at[0], g.at[1]]);
+    }
     a.pathIdx = 1;
     a.waitTicks = 0;
     a.saidExcuse = false;

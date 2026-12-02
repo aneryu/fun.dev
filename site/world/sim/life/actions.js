@@ -171,6 +171,7 @@ export function installActions(L) {
   function spinSculpture() {
     const p = L.playerPos();
     if (Math.hypot(p.x - 11.5, p.z + 8.5) > 2.8) return fail("tooFar");
+    sim.state.sculptureBoost = (sim.state.sculptureBoost || 0) + 4.5;
     const pencil = L.items.get("pencil");
     if (pencil && pencil.holder === "sculpture") {
       L.dropItem(pencil, [11.0, 2.6, -7.6], [-0.8, 0.5, 0.6]);
@@ -190,6 +191,31 @@ export function installActions(L) {
     const g = houseGeometry(b);
     if (!reachable(g.doorX + 0.9, g.fz + 0.25, REACH + 0.4)) return;
     L.setLight(houseId, !L.houses[houseId]?.light, true);
+  }
+
+  // Your front door (the only door in town that closes).
+  function door() {
+    if (!reachable(-6.0, -2.0, REACH + 0.6)) return;
+    sim.state.homeDoorOpen = !sim.state.homeDoorOpen;
+  }
+
+  // Seats: sit (you're placed on it, movement off) and stand back up beside it.
+  function sit(seatId) {
+    const seat = sim.seats.find((s) => s.id === seatId);
+    if (!seat || L.player.seated) return;
+    if (!reachable(seat.seat.x, seat.seat.z, 2.2)) return;
+    for (const a of L.agents.values()) {
+      if (a.mode === "sit" && Math.hypot(a.x - seat.seat.x, a.z - seat.seat.z) < 0.5) return fail("seatTaken");
+    }
+    L.player.seated = { id: seatId, seat: seat.seat };
+    L.physics.teleportPlayer(seat.seat.x, seat.seat.y + 0.05, seat.seat.z);
+  }
+  function stand() {
+    const s = L.player.seated;
+    if (!s) return;
+    L.player.seated = null;
+    const [x, y, z] = s.seat.standPos;
+    L.physics.teleportPlayer(x, y + 0.05, z);
   }
 
   L.act = (msg) => {
@@ -214,6 +240,9 @@ export function installActions(L) {
       case "spin": return spinSculpture();
       case "readBoard": return readBoard();
       case "toggleLight": return toggleLight(msg.target);
+      case "door": return door();
+      case "sit": return sit(msg.target);
+      case "stand": return stand();
       default:
     }
   };

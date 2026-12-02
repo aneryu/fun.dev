@@ -205,7 +205,9 @@ export function findPath(nav, from, to, avoid = null) {
     if (k === start) break;
   }
   cells.reverse();
-  cells[cells.length - 1] = [to[0], to[1]];
+  // End exactly on the requested point only if it's walkable (seats are reached by the caller).
+  const [tx, tz] = cellOf(to[0], to[1]);
+  if (inside(tx, tz) && !nav.blocked[tz * NX + tx]) cells[cells.length - 1] = [to[0], to[1]];
   // String-pull: keep only corners we can't see past.
   const out = [[from[0], from[1]]];
   let i = 0;

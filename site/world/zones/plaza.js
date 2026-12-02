@@ -5,6 +5,14 @@ import { PALETTE, surface, tint } from "../palette.js";
 import { drawCafeSet, drawSwanLamp } from "../props.js";
 import { CAFE_COUNTER } from "../sim/town.js";
 
+// The kinetic sculpture turns slowly in the breeze; a push (boost) spins it up and decays.
+// Owned by the simulation in /world; the homepage advances its own copy.
+export function advanceSculpture(state, dt) {
+  const k = dt * 60;
+  if (state.sculptureBoost > 0.01) state.sculptureBoost *= 0.96 ** k;
+  state.sculptureAngle = (state.sculptureAngle ?? 0) + (0.012 + (state.sculptureBoost || 0) * 0.03) * k;
+}
+
 export const plazaZone = {
   id: "plaza",
   name: { zh: "中心广场", en: "Central Plaza" },
@@ -112,7 +120,6 @@ export const plazaZone = {
         radius: 3.2,
         label: { zh: "拨动风向雕塑", en: "Spin the wind sculpture" },
         onInteract(ctx) {
-          ctx.state.sculptureBoost = (ctx.state.sculptureBoost || 0) + 4.5;
           ctx.act?.({ verb: "spin" });
         },
       },
@@ -141,12 +148,7 @@ export const plazaZone = {
     // Centerpiece Kinetic Bauhaus Wind Sculpture at (11.5, 0, -8.5)
     const sx = 11.5;
     const sz = -8.5;
-    let ang = 0;
-    if (D) {
-      if (state.sculptureBoost > 0.01) state.sculptureBoost *= 0.96;
-      state.sculptureAngle = (state.sculptureAngle ?? 0) + 0.012 + (state.sculptureBoost || 0) * 0.03;
-      ang = state.sculptureAngle;
-    }
+    const ang = state?.sculptureAngle ?? 0;
 
     if (S) {
       // Stepped architectural plinth for the Kinetic Wind Sculpture

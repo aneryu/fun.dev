@@ -81,7 +81,7 @@ try {
   // 2. 3D Open World /world (desktop & mobile)
   await setViewport(cdp, sessionId, 1280, 800);
   await cdp.send("Page.navigate", { url: `${baseUrl}/world` }, sessionId);
-  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend)`, 15000);
+  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.teleport)`, 30000);
   await new Promise((r) => setTimeout(r, 350));
 
   const worldDesk = await evaluate(
@@ -98,8 +98,7 @@ try {
     sessionId,
     `(() => {
       window.__WORLD__.enter();
-      const p = window.__WORLD__.player;
-      p.x = -2.2; p.y = 0; p.z = -1.2; p.yaw = 0.65; p.pitch = -0.05;
+      window.__WORLD__.teleport(-2.2, 0, -1.2, 0.65, -0.05);
     })()`
   );
   await new Promise((r) => setTimeout(r, 350));

@@ -64,6 +64,8 @@ try {
     throw err;
   }
   await evaluate(cdp, sessionId, `window.__WORLD__.enter()`);
+  // Headless only produces frames while something on the page changes; keep a tiny animation.
+  await evaluate(cdp, sessionId, `(() => { const s = document.createElement("style"); s.textContent = "@keyframes keepFrames{to{left:3px}} #keepFrames{position:fixed;left:0;top:0;width:2px;height:2px;animation:keepFrames 1s linear infinite}"; document.head.appendChild(s); const d = document.createElement("div"); d.id = "keepFrames"; document.body.appendChild(d); })()`);
   const backend = await evaluate(cdp, sessionId, `window.__WORLD__.backend`);
   console.log("backend", backend, "sim", await evaluate(cdp, sessionId, `window.__WORLD__.sim`));
   for (const v of views) {

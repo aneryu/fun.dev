@@ -3,7 +3,7 @@
 
 const INTERP_DELAY = 1 / 60; // render one tick behind the newest snapshot
 
-export function startSim({ startHour, seed = 20261202, spawn, timeoutMs = 20000 }) {
+export function startSim({ startHour, seed = 20261202, spawn, customs = [], timeoutMs = 20000 }) {
   return new Promise((resolve, reject) => {
     let worker;
     try {
@@ -121,6 +121,6 @@ export function startSim({ startHour, seed = 20261202, spawn, timeoutMs = 20000 
       clearTimeout(timer);
       reject(new Error(e.message || "simulation worker failed"));
     };
-    worker.postMessage({ type: "init", startHour, seed, spawn });
+    worker.postMessage({ type: "init", startHour, seed, spawn, customs });
   });
 }

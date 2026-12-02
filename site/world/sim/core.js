@@ -6,6 +6,7 @@
 // with schedules and reactions, items, the duck, the bus timetable and the A–D chains.
 
 import { collectWorldGeometry } from "../zones/index.js";
+import { advanceSculpture } from "../zones/plaza.js";
 import { buildNav } from "./nav.js";
 import { createLife } from "./life/index.js";
 import { DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
@@ -31,7 +32,7 @@ function baseState() {
   return { homeDoorOpen: true, homeDoorAnim: 1, sculptureAngle: 0, sculptureBoost: 0 };
 }
 
-export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 } } = {}) {
+export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [] } = {}) {
   const sim = {
     tick: 0,
     clockTick: 0, // advances with tick unless the clock is paused (debug / screenshots)
@@ -55,7 +56,8 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
 
   // Residents, items, the bus and the duck.
   sim.nav = buildNav(colliders, floors);
-  sim.life = createLife(sim, sim.nav, physics);
+  sim.seats = collectWorldGeometry(sim.state, 0).interactables.filter((i) => i.kind === "seat");
+  sim.life = createLife(sim, sim.nav, physics, { customs });
   sim.act = (msg) => sim.life.act(msg);
 
   sim.time = () => sim.clockTick * TICK_DT;
@@ -66,6 +68,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     if (sim.tick % THINK_EVERY === 0) sim.life.think();
     sim.life.step(TICK_DT);
     sim.state.bus = sim.life.bus;
+    advanceSculpture(sim.state, TICK_DT);
     // Movers this tick: the bus and doors (zone colliders with ids) and residents.
     const { colliders: now } = collectWorldGeometry(sim.state, t);
     const movers = now.filter((c) => c.id).map((c) => ({ id: c.id, ...boxFromCollider(c) }));
@@ -76,7 +79,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     const inp = sim.input;
     let vx = 0;
     let vz = 0;
-    if (!inp.frozen) {
+    if (!inp.frozen && !sim.life.player.seated) {
       const fx = Math.sin(inp.yaw);
       const fz = Math.cos(inp.yaw);
       const rx = -fz;
@@ -91,7 +94,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
         vz *= k;
       }
     }
-    physics.movePlayer(vx, vz, !inp.frozen && inp.jump ? JUMP_SPEED : 0, TICK_DT);
+    physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && inp.jump ? JUMP_SPEED : 0, TICK_DT);
     physics.step(TICK_DT);
     sim.tick++;
     if (sim.clockRunning) sim.clockTick++;

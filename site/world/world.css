@@ -413,13 +413,6 @@ body {
   opacity: 0.45;
 }
 
-#touch-act {
-  max-width: 46vw;
-  min-height: 64px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .touch-btn:focus-visible {
   outline: 3px solid #004e89;
@@ -777,10 +770,6 @@ body {
     min-width: 64px;
     padding: 6px 10px;
   }
-  #touch-act {
-    min-height: 56px;
-    max-width: 34vw;
-  }
   .hand-bar {
     top: 44px;
   }
@@ -806,5 +795,95 @@ body {
   .rotate-icon {
     animation: none;
     transform: rotate(-90deg);
+  }
+}
+
+/* ---- Action bar: what you can do right now ---- */
+.action-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(92vw, 760px);
+  pointer-events: auto;
+}
+
+.action-bar[hidden] {
+  display: none;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.action.primary {
+  background: var(--yellow);
+}
+
+.action.charging {
+  background: var(--orange);
+}
+
+.action:focus-visible {
+  outline: 3px solid #004e89;
+  outline-offset: 2px;
+}
+
+.action-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+
+@media (pointer: coarse) {
+  /* Phones: a column of big buttons above the jump button, under your right thumb. */
+  .action-bar {
+    left: auto;
+    right: max(20px, calc(env(safe-area-inset-right) + 12px));
+    bottom: max(100px, calc(env(safe-area-inset-bottom) + 92px));
+    transform: none;
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    max-width: 46vw;
+  }
+  .action {
+    min-height: 48px;
+    min-width: 88px;
+    font-size: 14px;
+    justify-content: center;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .action-bar {
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+    gap: 6px;
+  }
+  .action {
+    min-height: 42px;
+    padding: 4px 10px;
   }
 }

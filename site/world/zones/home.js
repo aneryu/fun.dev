@@ -55,7 +55,7 @@ export const homeZone = {
           ? { zh: "关上门", en: "Close door" }
           : { zh: "推开门出去", en: "Open door" },
         onInteract(ctx) {
-          ctx.state.homeDoorOpen = !ctx.state.homeDoorOpen;
+          ctx.act?.({ verb: "door", target: "home" });
         },
       },
       {

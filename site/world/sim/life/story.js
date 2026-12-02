@@ -49,7 +49,7 @@ export function installStory(L) {
     at(7.0, "coffeeOut", () => {
       // Milo makes Mr. Song's Americano and sets it on the north table.
       const cup = L.spawnItem("coffee", "coffee", { holder: "barista-milo" });
-      L.errand(milo, [{ to: { at: [15.9, -5.0], yaw: Math.PI / 2 }, then: () => L.dropItem(cup, NORTH_TABLE) }]);
+      L.errand(milo, [{ to: { at: [14.85, -5.0], yaw: Math.PI / 2 }, then: () => L.dropItem(cup, NORTH_TABLE) }]);
     });
     at(7.1, "miloCoffee", () => L.say("barista-milo", "miloCoffee"));
     at(7.83, "exactArrives", () => L.say("exact", "exactTolerance"));

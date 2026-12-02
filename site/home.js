@@ -8,6 +8,7 @@ import { WorldWebGPURenderer } from "./world/gfx-webgpu.js";
 import { WebGL2LineRenderer } from "./world/gfx-webgl2.js";
 import { drawWorld } from "./world/zones/index.js";
 import { drawNpcs } from "./world/npcs.js";
+import { advanceSculpture } from "./world/zones/plaza.js";
 
 const COPY = {
   zh: {
@@ -113,6 +114,7 @@ async function bootHome() {
     const cam = makeCamera({ eye, target, fov: 46, aspect });
 
     const d = new Drawing(WORLD_LOOK, cam, t);
+    advanceSculpture(state, 1 / 60);
     drawWorld(d, t, state, null);
     drawNpcs(d, t, null, null);
     renderer.render(canvas.width, canvas.height, d.frame());

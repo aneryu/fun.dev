@@ -1,0 +1,109 @@
+// The dialogue panel. Two kinds:
+//  - reading something (noticeboard, timetable): pages of fixed lines;
+//  - talking to a resident: what they just said (from the simulation), plus what you can say
+//    (today's topics) and do (give what's in your hand, shove). Walking away ends it.
+
+import { NPC_BY_ID } from "../npcs.js";
+import { TOPICS } from "../sim/lines.js";
+import { itemName } from "../items-view.js";
+
+export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextBtn, act, getLife, getCopy, getLang }) {
+  let current = null; // { kind: "read", speaker, lines, index } | { kind: "talk", agentId, text, opened }
+
+  function render() {
+    if (!current) {
+      el.hidden = true;
+      optionsEl.textContent = "";
+      return;
+    }
+    const c = getCopy();
+    const lang = getLang();
+    optionsEl.textContent = "";
+    if (current.kind === "read") {
+      const line = current.lines[current.index];
+      speakerEl.textContent = current.speaker[lang] || current.speaker.zh;
+      stepEl.textContent = current.lines.length > 1 ? `${current.index + 1} / ${current.lines.length}` : "";
+      textEl.textContent = line[lang] || line.zh;
+      nextBtn.textContent = current.index >= current.lines.length - 1 ? c.close : c.next;
+      el.hidden = false;
+      return;
+    }
+    const npc = NPC_BY_ID.get(current.agentId);
+    speakerEl.textContent = npc?.dialogue?.speaker?.[lang] || npc?.character?.name?.[lang] || current.agentId;
+    stepEl.textContent = "";
+    textEl.textContent = current.text ? current.text[lang] || current.text.zh : "…";
+    const option = (label, cls, fn) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `dialogue-option ${cls}`;
+      btn.textContent = label;
+      btn.addEventListener("click", fn);
+      optionsEl.appendChild(btn);
+    };
+    const lp = getLife()?.player;
+    if (lp?.hand) option(c.actions.give(itemName(lp.hand.kind, lang)), "give", () => act({ verb: "give", target: current.agentId }));
+    for (const t of lp?.topics || []) {
+      const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
+      option(c.say + label, "", () => act({ verb: "say", target: current.agentId, topic: t }));
+    }
+    nextBtn.textContent = c.bye;
+    el.hidden = false;
+  }
+
+  function close() {
+    if (current?.kind === "talk") act({ verb: "endTalk" });
+    current = null;
+    render();
+  }
+
+  nextBtn.addEventListener("click", () => api.advance());
+
+  const api = {
+    get open() {
+      return Boolean(current);
+    },
+    get talkingTo() {
+      return current?.kind === "talk" ? current.agentId : null;
+    },
+    read(speaker, lines) {
+      current = { kind: "read", speaker, lines, index: 0 };
+      render();
+    },
+    talk(agentId) {
+      current = { kind: "talk", agentId, text: null, opened: false };
+      act({ verb: "talk", target: agentId });
+      render();
+    },
+    advance() {
+      if (current?.kind === "read" && current.index < current.lines.length - 1) {
+        current.index += 1;
+        render();
+      } else close();
+    },
+    close,
+    rerender: render,
+    // Simulation events: what the person you're talking to says lands here.
+    onEvents(events) {
+      if (current?.kind !== "talk") return;
+      let changed = false;
+      for (const e of events) {
+        if (e.agent === current.agentId && (e.type === "reply" || e.type === "bubble")) {
+          current.text = { zh: e.zh, en: e.en };
+          changed = true;
+        }
+      }
+      if (changed) render();
+    },
+    // The simulation ends conversations when you walk away (or they leave).
+    sync(life) {
+      if (current?.kind !== "talk" || !life) return;
+      const engaged = life.player.talkingTo === current.agentId;
+      if (engaged) current.opened = true;
+      else if (current.opened) {
+        current = null;
+        render();
+      }
+    },
+  };
+  return api;
+}

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { createSim } from "../site/world/sim/core.js";
 import { createJoltPhysics, loadJolt } from "../site/world/sim/physics-jolt.js";
 import { isBlocked } from "../site/world/sim/nav.js";
-import { CAFE_COUNTER } from "../site/world/sim/town.js";
+import { CAFE_COUNTER, PLACES } from "../site/world/sim/town.js";
+import { collectWorldGeometry } from "../site/world/zones/index.js";
 
 // A fresh WebAssembly instance per day keeps each test's memory separate (and collectable).
 async function newDay() {
@@ -278,4 +279,25 @@ test("R-社会常识: walk into Milo's home in the evening and she notices", asy
   until(19.7);
   const said = heard.filter((e) => e.agent === "barista-milo").map((e) => e.key);
   assert.ok(said.includes("visitor:barista-milo"), `got ${said.join(", ")}`);
+});
+
+test("residents never end up inside scenery over a whole day", async () => {
+  const { sim } = await newDay();
+  const { colliders } = collectWorldGeometry({ homeDoorOpen: true }, 0);
+  const solid = colliders.filter((c) => !c.id && (c.yMax ?? 10) > 0.4 && (c.yMin ?? 0) < 1.2);
+  // Seats sit inside their benches by design; getting on/off one is fine.
+  const seats = [...Object.values(PLACES).filter((p) => p.sit).map((p) => p.at), ...Object.values(PLACES).filter((p) => p.table).map((p) => p.table)];
+  const nearSeat = (x, z) => seats.some((s) => Math.hypot(s[0] - x, s[1] - z) < 0.9);
+  const inside = (x, z, y) => solid.some((c) => x > c.x0 + 0.05 && x < c.x1 - 0.05 && z > c.z0 + 0.05 && z < c.z1 - 0.05 && y + 0.3 < (c.yMax ?? 10) && y + 1.6 > (c.yMin ?? 0));
+  const bad = new Set();
+  while (sim.hour() < 23.9) {
+    sim.step();
+    if (sim.tick % 30) continue;
+    sim.life.snapshot();
+    for (const a of sim.life.agents.values()) {
+      if (a.mode === "hidden" || a.mode === "sit" || nearSeat(a.x, a.z)) continue;
+      if (inside(a.x, a.z, a.y)) bad.add(`${a.id}@${sim.hour().toFixed(2)} (${a.x.toFixed(1)}, ${a.z.toFixed(1)})`);
+    }
+  }
+  assert.deepEqual([...bad].slice(0, 8), []);
 });

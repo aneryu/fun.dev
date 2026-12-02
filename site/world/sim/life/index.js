@@ -15,8 +15,9 @@ import { installStory } from "./story.js";
 import { installSocial } from "./social.js";
 import { installActions } from "./actions.js";
 
-export function createLife(sim, nav, physics) {
+export function createLife(sim, nav, physics, { customs = [] } = {}) {
   const L = createContext(sim, nav, physics);
+  L.customs = customs;
   L.flying = new Map();
   installPerception(L);
   installAgents(L);
@@ -65,6 +66,7 @@ export function createLife(sim, nav, physics) {
       board: { ...L.board },
       flags: { ...L.flags },
       cafeOpen: L.hour() >= 6.85 && L.hour() < L.cafeClose,
+      world: { homeDoorOpen: sim.state.homeDoorOpen, sculptureAngle: sim.state.sculptureAngle },
       houses: L.houseLights(),
       player: {
         hand: L.player.hand ? { id: L.player.hand, kind: L.items.get(L.player.hand)?.kind } : null,
@@ -72,6 +74,7 @@ export function createLife(sim, nav, physics) {
         topics: [...L.player.topics],
         coins: L.player.coins,
         talkingTo: L.player.talkingTo,
+        seated: L.player.seated ? { id: L.player.seated.id, yaw: L.player.seated.seat.yaw } : null,
       },
     };
   };
