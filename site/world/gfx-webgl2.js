@@ -2,6 +2,7 @@
 // Crisp warm paper (#FBF8EF) + subtle 3-tone directional volume shading + antialiased ink strokes.
 
 import { FILL_STRIDE, SEG_STRIDE } from "../show/gfx.js";
+import { MAX_LIGHTS, withEnvironment } from "./lighting.js";
 
 const FILL_VS = `#version 300 es
 precision highp float;
@@ -16,30 +17,64 @@ void main() {
   vWorldPos = aPos;
 }`;
 
+// Shared time-of-day lighting (no shadow map on this path: hatch shadows stay drawn).
+const LIGHTING = `
+uniform vec3 uEye;
+uniform vec3 uKeyDir;
+uniform vec3 uKeyColor;
+uniform vec3 uAmbSky;
+uniform vec3 uAmbGround;
+uniform vec3 uHorizon;
+uniform vec3 uInk;
+uniform float uFog;
+uniform int uLightCount;
+uniform vec4 uLights[${MAX_LIGHTS * 2}];
+
+vec3 pointLights(vec3 p, vec3 n, float wrap) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    if (i >= uLightCount) break;
+    vec4 a = uLights[i * 2];
+    vec4 b = uLights[i * 2 + 1];
+    vec3 L = a.xyz - p;
+    float d = length(L);
+    float k = clamp(1.0 - (d * d) / (a.w * a.w), 0.0, 1.0);
+    float att = k * k / (1.0 + 0.08 * d * d);
+    c += b.rgb * att * mix(max(dot(n, L / max(d, 1e-3)), 0.0), 1.0, wrap);
+  }
+  return c;
+}
+vec3 shoulder(vec3 c) {
+  float k = 0.72;
+  vec3 over = max(c - vec3(k), vec3(0.0));
+  return min(c, vec3(k)) + (1.0 - k) * (vec3(1.0) - exp(-over / (1.0 - k)));
+}
+vec3 fogged(vec3 col, vec3 p) {
+  float f = 1.0 - exp(-length(p - uEye) * uFog);
+  return mix(col, uHorizon, f * 0.7);
+}
+`;
+
 const FILL_FS = `#version 300 es
 precision highp float;
 in vec3 vColor;
 in vec3 vWorldPos;
-uniform vec3 uEye;
 out vec4 fragColor;
+${LIGHTING}
 void main() {
   vec3 n = cross(dFdx(vWorldPos), dFdy(vWorldPos));
   float nLen = length(n);
-  n = nLen > 1e-6 ? (n / nLen) : vec3(0.0, 1.0, 0.0);
-  vec3 viewDir = normalize(uEye - vWorldPos);
-  if (dot(n, viewDir) < 0.0) n = -n;
-
-  vec3 sunDir = normalize(vec3(0.45, 0.76, 0.46));
-  float ndl = dot(n, sunDir);
-  vec3 col = vColor;
-  if (vWorldPos.y > 0.03 && vWorldPos.y < 14.0) {
-    if (n.y > 0.85) {
-      col = mix(col, vec3(1.0, 0.996, 0.98), 0.08);
-    } else if (ndl < 0.12) {
-      col = col * vec3(0.925, 0.935, 0.955);
-    }
+  n = nLen > 1e-8 ? (n / nLen) : vec3(0.0, 1.0, 0.0);
+  if (dot(n, uEye - vWorldPos) < 0.0) n = -n;
+  vec3 col;
+  if (vColor.r >= 1.5) {
+    col = vColor - vec3(2.0);
+  } else {
+    vec3 hemi = mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5);
+    vec3 light = hemi + uKeyColor * max(dot(n, uKeyDir), 0.0) + pointLights(vWorldPos, n, 0.15);
+    col = shoulder(vColor * light);
   }
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  fragColor = vec4(clamp(fogged(col, vWorldPos), 0.0, 1.0), 1.0);
 }`;
 
 const LINE_VS = `#version 300 es
@@ -59,6 +94,8 @@ flat out vec2 vA;
 flat out vec2 vB;
 flat out vec2 vRadii;
 flat out vec4 vColor;
+flat out vec3 vWA;
+flat out vec3 vWB;
 
 const float NEAR_W = 0.05;
 
@@ -103,6 +140,8 @@ void main() {
   vB = pb;
   vRadii = vec2(ra, rb);
   vColor = aColor;
+  vWA = aA.xyz;
+  vWB = aB.xyz;
 }`;
 
 const LINE_FS = `#version 300 es
@@ -112,8 +151,10 @@ flat in vec2 vA;
 flat in vec2 vB;
 flat in vec2 vRadii;
 flat in vec4 vColor;
+flat in vec3 vWA;
+flat in vec3 vWB;
 out vec4 fragColor;
-
+${LIGHTING}
 void main() {
   vec2 fragPx = vec2(gl_FragCoord.x, uViewport.y - gl_FragCoord.y);
   vec2 pa = fragPx - vA;
@@ -122,7 +163,17 @@ void main() {
   float d = length(pa - ba * h) - mix(vRadii.x, vRadii.y, h);
   float alpha = clamp(0.5 - d, 0.0, 1.0) * vColor.a;
   if (alpha < 0.004) discard;
-  fragColor = vec4(vColor.rgb, alpha);
+  vec3 wp = mix(vWA, vWB, h);
+  vec3 rgb = vColor.rgb;
+  if (rgb.r >= 1.5) {
+    rgb -= vec3(2.0);
+  } else if (max(rgb.r, max(rgb.g, rgb.b)) < 0.3) {
+    rgb = uInk;
+  } else {
+    vec3 up = vec3(0.0, 1.0, 0.0);
+    rgb = shoulder(rgb * (mix(uAmbGround, uAmbSky, 0.7) + uKeyColor * 0.6 + pointLights(wp, up, 0.7)));
+  }
+  fragColor = vec4(clamp(fogged(rgb, wp), 0.0, 1.0), alpha);
 }`;
 
 function compile(gl, type, src) {
@@ -159,10 +210,7 @@ export class WebGL2LineRenderer {
     this.backend = "webgl2";
 
     this.fillProg = link(gl, FILL_VS, FILL_FS);
-    this.fillLoc = {
-      uViewProj: gl.getUniformLocation(this.fillProg, "uViewProj"),
-      uEye: gl.getUniformLocation(this.fillProg, "uEye"),
-    };
+    this.fillLoc = this.locations(this.fillProg);
     this.fillVao = gl.createVertexArray();
     this.fillBuf = gl.createBuffer();
     gl.bindVertexArray(this.fillVao);
@@ -173,15 +221,7 @@ export class WebGL2LineRenderer {
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, FILL_STRIDE * 4, 12);
 
     this.lineProg = link(gl, LINE_VS, LINE_FS);
-    this.lineLoc = {
-      uViewProj: gl.getUniformLocation(this.lineProg, "uViewProj"),
-      uEye: gl.getUniformLocation(this.lineProg, "uEye"),
-      uPxScale: gl.getUniformLocation(this.lineProg, "uPxScale"),
-      uViewport: gl.getUniformLocation(this.lineProg, "uViewport"),
-      uPersp: gl.getUniformLocation(this.lineProg, "uPersp"),
-      uRefDist: gl.getUniformLocation(this.lineProg, "uRefDist"),
-      uBias: gl.getUniformLocation(this.lineProg, "uBias"),
-    };
+    this.lineLoc = this.locations(this.lineProg);
     this.lineVao = gl.createVertexArray();
     this.lineBuf = gl.createBuffer();
     gl.bindVertexArray(this.lineVao);
@@ -194,10 +234,40 @@ export class WebGL2LineRenderer {
     gl.bindVertexArray(null);
   }
 
-  render(width, height, frame) {
+  locations(prog) {
     const { gl } = this;
+    const names = ["uViewProj", "uEye", "uPxScale", "uViewport", "uPersp", "uRefDist", "uBias", "uKeyDir", "uKeyColor",
+      "uAmbSky", "uAmbGround", "uHorizon", "uInk", "uFog", "uLightCount", "uLights"];
+    return Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)]));
+  }
+
+  setLighting(loc, frame) {
+    const { gl } = this;
+    const env = frame.env;
+    gl.uniform3fv(loc.uKeyDir, env.keyDir);
+    gl.uniform3fv(loc.uKeyColor, env.keyColor);
+    gl.uniform3fv(loc.uAmbSky, env.ambSky);
+    gl.uniform3fv(loc.uAmbGround, env.ambGround);
+    gl.uniform3fv(loc.uHorizon, env.horizon);
+    gl.uniform3fv(loc.uInk, env.ink);
+    gl.uniform1f(loc.uFog, frame.studio ? 0 : 0.0042);
+    gl.uniform1i(loc.uLightCount, frame.lights.length);
+    const data = new Float32Array(MAX_LIGHTS * 8);
+    frame.lights.forEach((l, i) => {
+      data.set(l.pos, i * 8);
+      data[i * 8 + 3] = l.radius;
+      data[i * 8 + 4] = l.color[0] * l.intensity;
+      data[i * 8 + 5] = l.color[1] * l.intensity;
+      data[i * 8 + 6] = l.color[2] * l.intensity;
+    });
+    gl.uniform4fv(loc.uLights, data);
+  }
+
+  render(width, height, rawFrame) {
+    const { gl } = this;
+    const frame = withEnvironment(rawFrame);
     gl.viewport(0, 0, width, height);
-    gl.clearColor(frame.paper[0], frame.paper[1], frame.paper[2], 1);
+    gl.clearColor(frame.env.horizon[0], frame.env.horizon[1], frame.env.horizon[2], 1);
     gl.clearDepth(1);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -212,6 +282,7 @@ export class WebGL2LineRenderer {
       gl.useProgram(this.fillProg);
       gl.uniformMatrix4fv(this.fillLoc.uViewProj, false, vp);
       gl.uniform3fv(this.fillLoc.uEye, frame.eye);
+      this.setLighting(this.fillLoc, frame);
       gl.bindVertexArray(this.fillVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.fillBuf);
       gl.bufferData(gl.ARRAY_BUFFER, frame.fills.subarray(0, frame.fillCount * FILL_STRIDE), gl.DYNAMIC_DRAW);
@@ -226,6 +297,7 @@ export class WebGL2LineRenderer {
       gl.useProgram(this.lineProg);
       gl.uniformMatrix4fv(this.lineLoc.uViewProj, false, vp);
       gl.uniform3fv(this.lineLoc.uEye, frame.eye);
+      this.setLighting(this.lineLoc, frame);
       gl.uniform1f(this.lineLoc.uPxScale, frame.widthScale * (Math.sqrt(width * height) / Math.sqrt(1920 * 1080)));
       gl.uniform2f(this.lineLoc.uViewport, width, height);
       gl.uniform1f(this.lineLoc.uPersp, frame.persp);

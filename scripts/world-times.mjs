@@ -1,0 +1,77 @@
+// Capture /world at several town hours from fixed viewpoints (lighting review).
+// Usage: CHROME_HW=1 CHROME_PATH=<chrome-headless-shell> node scripts/world-times.mjs [hours...] [--views=a,b] [--webgl2]
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createStaticServer } from "./dev.mjs";
+import { connectCDP, evaluate, startHeadlessChrome, waitForCondition } from "./cdp.mjs";
+
+const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const outDir = resolve(root, "test-results", "world-times");
+const args = process.argv.slice(2);
+const hours = args.filter((a) => !a.startsWith("--")).map(Number);
+const viewArg = args.find((a) => a.startsWith("--views="));
+const forceGL = args.includes("--webgl2");
+
+// Named camera spots: [x, y, z, yaw, pitch]
+const VIEWS = {
+  street: [-3.5, 0, 0.8, 1.35, 0.02],
+  plaza: [3.5, 0, -2.5, 2.2, 0.0],
+  park: [-12.0, 0, -3.0, -2.3, -0.05],
+  terrace: [0.0, 3.2, -21.5, 3.14, -0.12],
+  home: [-6.0, 0, -3.2, 3.14, -0.08],
+  overview: [0.0, 3.2, -26.5, 0.0, -0.16],
+};
+const views = viewArg ? viewArg.slice(8).split(",") : ["street", "plaza", "park", "overview"];
+const times = hours.length ? hours : [6.3, 9, 12.5, 17.5, 18.9, 19.6, 21, 23.5];
+
+await mkdir(outDir, { recursive: true });
+const server = createStaticServer();
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await startHeadlessChrome({ width: 1280, height: 720 });
+const { cdp, ws } = await connectCDP(browser.wsUrl);
+const errors = [];
+try {
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+  await cdp.send("Page.enable", {}, sessionId);
+  await cdp.send("Runtime.enable", {}, sessionId);
+  cdp.on("Runtime.exceptionThrown", (p) => errors.push(p.exceptionDetails?.exception?.description || "exception"));
+  cdp.on("Runtime.consoleAPICalled", (p) => {
+    if (p.type === "error" || p.type === "warning") errors.push((p.args || []).map((a) => a.value ?? a.description).join(" "));
+  });
+  if (forceGL) {
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator, 'gpu', { get: () => undefined });" }, sessionId);
+  }
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await cdp.send("Page.navigate", { url: `${base}/world?time=12&pause${forceGL ? "" : "&nocanvas"}` }, sessionId);
+  try {
+    await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend && window.__WORLD__.setHour)`, 20000);
+  } catch (err) {
+    console.log("status:", await evaluate(cdp, sessionId, `document.getElementById("backend-status")?.textContent`), errors);
+    throw err;
+  }
+  await evaluate(cdp, sessionId, `window.__WORLD__.enter()`);
+  const backend = await evaluate(cdp, sessionId, `window.__WORLD__.backend`);
+  console.log("backend", backend);
+  for (const v of views) {
+    const [x, y, z, yaw, pitch] = VIEWS[v];
+    for (const h of times) {
+      await evaluate(cdp, sessionId, `(() => { const p = window.__WORLD__.player; Object.assign(p, { x: ${x}, y: ${y}, z: ${z}, yaw: ${yaw}, pitch: ${pitch}, vy: 0 }); window.__WORLD__.setHour(${h}); })()`);
+      await new Promise((r) => setTimeout(r, 1500));
+      let data = (await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId)).data;
+      if (backend === "WebGPU") {
+        const url = await evaluate(cdp, sessionId, `window.__WORLD__.capture()`);
+        if (url) data = url.split(",")[1];
+      }
+      const name = `${v}-${String(h).replace(".", "_")}${forceGL ? "-gl" : ""}.png`;
+      await writeFile(resolve(outDir, name), Buffer.from(data, "base64"));
+    }
+  }
+  console.log(errors.length ? `console: ${[...new Set(errors)].join(" | ")}` : "console clean");
+} finally {
+  ws.close();
+  browser.proc.kill();
+  server.close();
+}

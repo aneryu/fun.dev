@@ -345,24 +345,36 @@ body {
 }
 
 .joystick {
-  position: absolute;
-  left: 20px;
-  bottom: 24px;
-  width: 112px;
-  height: 112px;
+  position: fixed;
+  left: 28px;
+  bottom: 36px;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
-  background: rgba(255, 247, 214, 0.72);
+  background: rgba(255, 247, 214, 0.38);
+  border: 2px dashed rgba(33, 31, 23, 0.45);
+  pointer-events: none; /* visual only: the canvas tracks the finger */
+  transition: opacity 0.15s;
+}
+
+.joystick.held {
+  bottom: auto;
+  background: rgba(255, 247, 214, 0.62);
   border: 2px solid var(--ink);
-  pointer-events: auto;
+  transition: none;
+}
+
+.joystick.running .joystick-knob {
+  background: var(--orange);
 }
 
 .joystick-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
   border-radius: 50%;
   background: var(--yellow);
   border: 2px solid var(--ink);
@@ -374,13 +386,16 @@ body {
   bottom: 28px;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 10px;
   pointer-events: auto;
 }
 
 .touch-btn {
-  min-width: 64px;
-  min-height: 48px;
+  min-width: 72px;
+  min-height: 56px;
+  -webkit-touch-callout: none;
+  touch-action: none;
   padding: 8px 14px;
   font-family: var(--mono);
   font-size: 13px;
@@ -394,11 +409,48 @@ body {
   background: var(--cream);
 }
 
+.touch-btn.idle {
+  opacity: 0.45;
+}
+
+#touch-act {
+  max-width: 46vw;
+  min-height: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.touch-btn:focus-visible {
+  outline: 3px solid #004e89;
+  outline-offset: 2px;
+}
+
 @media (max-width: 720px) {
   .topbar {
     top: 10px;
     left: 10px;
     right: 10px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .brand-group {
+    gap: 5px;
+    min-width: 0;
+  }
+  .wordmark,
+  .zone-badge {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .zone-badge:not(.clock-badge) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .controls-bar {
+    flex-shrink: 0;
   }
   .btn {
     min-height: 36px;
@@ -411,5 +463,31 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reticle {
     transition: none;
+  }
+}
+
+.clock-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+.time-scrub {
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  width: min(520px, 80vw);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  accent-color: var(--ink);
+}
+
+.time-scrub:focus-visible {
+  outline: 3px solid #004e89;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  /* Phones: the world gets the screen; the asset library stays one tap away on the homepage. */
+  .nav-link {
+    display: none;
   }
 }

@@ -16,6 +16,7 @@
         <div class="brand-group">
           <a class="wordmark" href="/">fun.dev</a>
           <div id="zone-badge" class="zone-badge" aria-live="polite">你的小屋</div>
+          <div id="clock-badge" class="zone-badge clock-badge" aria-label="Town time">--:--</div>
         </div>
         <div class="controls-bar">
           <a id="assets-link" class="btn solid nav-link" href="/assets">资产库</a>
@@ -43,6 +44,7 @@
       </section>
 
       <div id="hint-strip" class="hint-strip"></div>
+      <input id="time-scrub" class="time-scrub" type="range" min="6" max="23.99" step="0.01" aria-label="Town time (dev)" hidden />
     </div>
 
     <div id="touch-controls" class="touch-controls" aria-hidden="false">

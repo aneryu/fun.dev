@@ -2,7 +2,9 @@
 // Uses site/show/gfx.js (WebGPU) when available and seamlessly falls back to
 // site/world/gfx-webgl2.js (WebGL2) on browsers without WebGPU.
 
-import { Drawing, makeCamera } from "../show/draw.js";
+import { makeCamera } from "../show/draw.js";
+import { WorldDrawing } from "./lighting.js";
+import { SECONDS_PER_HOUR, entryHour, formatHour, skyAt, wrapHour } from "./clock.js";
 import { clamp } from "../show/math.js";
 import { detectLocale } from "../locale.js";
 import { WORLD_LOOK } from "./palette.js";
@@ -59,16 +61,65 @@ async function initRenderer(canvas) {
       const adapter = await navigator.gpu.requestAdapter();
       if (adapter) {
         const device = await adapter.requestDevice();
-        const context = canvas.getContext("webgpu");
+        device.lost?.then((info) => {
+          if (info.reason !== "destroyed") console.error("WebGPU device lost:", info.message);
+        });
+        device.addEventListener?.("uncapturederror", (e) => console.error("WebGPU:", e.error?.message));
+        // ?nocanvas (verification only): skip canvas presentation, render offscreen via capture().
+        const noCanvas = new URLSearchParams(location.search).has("nocanvas");
+        const context = noCanvas ? { configure() {}, getCurrentTexture: null } : canvas.getContext("webgpu");
         if (context) {
           const format = navigator.gpu.getPreferredCanvasFormat();
           context.configure({ device, format, alphaMode: "opaque" });
-          const renderer = new WorldWebGPURenderer(device, format, 4);
+          const small = Math.min(window.screen?.width || 1920, window.screen?.height || 1080) < 700;
+          const shadowSize = small ? 1024 : 2048;
+          const renderer = new WorldWebGPURenderer(device, format, 4, { shadowSize });
           return {
             backend: "WebGPU",
+            realShadows: true,
+            shadowSize,
+            adapter, // keep the adapter reachable: some Chrome builds lose the instance once it is collected
             render(width, height, frame) {
+              if (noCanvas) return;
               const view = context.getCurrentTexture().createView();
               renderer.render(view, width, height, frame);
+            },
+            // Debug/verification: render a frame offscreen and read it back as a PNG data URL
+            // (headless SwiftShader doesn't composite WebGPU canvases into screenshots).
+            async capture(width, height, frame) {
+              const tex = device.createTexture({
+                size: [width, height],
+                format,
+                usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+              });
+              renderer.render(tex.createView(), width, height, frame);
+              const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
+              const buf = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+              const enc = device.createCommandEncoder();
+              enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow }, [width, height]);
+              device.queue.submit([enc.finish()]);
+              await buf.mapAsync(GPUMapMode.READ);
+              const src = new Uint8Array(buf.getMappedRange());
+              const img = new ImageData(width, height);
+              const bgra = format.startsWith("bgra");
+              for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                  const i = y * bytesPerRow + x * 4;
+                  const o = (y * width + x) * 4;
+                  img.data[o] = src[i + (bgra ? 2 : 0)];
+                  img.data[o + 1] = src[i + 1];
+                  img.data[o + 2] = src[i + (bgra ? 0 : 2)];
+                  img.data[o + 3] = 255;
+                }
+              }
+              buf.unmap();
+              buf.destroy();
+              tex.destroy();
+              const c = document.createElement("canvas");
+              c.width = width;
+              c.height = height;
+              c.getContext("2d").putImageData(img, 0, 0);
+              return c.toDataURL("image/png");
             },
           };
         }
@@ -80,6 +131,7 @@ async function initRenderer(canvas) {
   const glRenderer = new WebGL2LineRenderer(canvas);
   return {
     backend: "WebGL2",
+    realShadows: false,
     render(width, height, frame) {
       glRenderer.render(width, height, frame);
     },
@@ -130,7 +182,7 @@ export async function bootWorld() {
   let activeDialogue = null; // { speaker, lines, index, npcId? }
   let focusedItem = null;
   const keys = new Set();
-  const touchMove = { forward: 0, right: 0, jump: false };
+  const touchMove = { forward: 0, right: 0, jump: false, sprint: false };
 
   function syncText() {
     const c = UI_COPY[lang] || UI_COPY.zh;
@@ -262,8 +314,48 @@ export async function bootWorld() {
   });
 
   // Mouse look (Pointer Lock + drag fallback)
-  let dragging = false;
-  let lastPointer = null;
+  let mouseDrag = null;
+
+  // Touch: every finger is tracked on its own. A finger landing on the left ~45 % of the screen
+  // becomes a floating joystick centred where it landed; any other finger looks around; a short
+  // tap (little movement) interacts with whatever is in focus.
+  const JOY_MAX = 56;
+  const JOY_DEAD = 0.12;
+  const touches = new Map(); // pointerId -> { kind: "joy" | "look", x, y, startX, startY, t0, moved }
+  let joyId = null;
+
+  function setJoystick(dx, dy) {
+    const len = Math.hypot(dx, dy);
+    const k = len > JOY_MAX ? JOY_MAX / len : 1;
+    const kx = dx * k;
+    const ky = dy * k;
+    joystickKnobEl.style.transform = `translate(${kx}px, ${ky}px)`;
+    const mag = Math.min(1, len / JOY_MAX);
+    const eff = mag < JOY_DEAD ? 0 : (mag - JOY_DEAD) / (1 - JOY_DEAD);
+    const nx = len > 1e-3 ? dx / len : 0;
+    const ny = len > 1e-3 ? dy / len : 0;
+    touchMove.right = nx * eff;
+    touchMove.forward = -ny * eff;
+    // Push the stick all the way out (and keep pulling) to run.
+    touchMove.sprint = len > JOY_MAX * 1.15;
+    joystickEl.classList.toggle("running", touchMove.sprint);
+  }
+
+  function releaseJoystick() {
+    joyId = null;
+    touchMove.forward = 0;
+    touchMove.right = 0;
+    touchMove.sprint = false;
+    joystickKnobEl.style.transform = "";
+    joystickEl.classList.remove("held", "running");
+    joystickEl.style.left = "";
+    joystickEl.style.top = "";
+  }
+
+  function lookScale() {
+    // A full-width swipe turns about 160°, whatever the phone size.
+    return 2.8 / Math.max(320, window.innerWidth);
+  }
 
   canvas.addEventListener("pointerdown", (e) => {
     if (!started || !overlayEl.hidden || activeDialogue) return;
@@ -272,78 +364,114 @@ export async function bootWorld() {
         triggerInteract();
         return;
       }
-      dragging = true;
-      lastPointer = [e.clientX, e.clientY];
+      mouseDrag = [e.clientX, e.clientY];
       if (!isTouch) canvas.requestPointerLock?.();
+      return;
+    }
+    e.preventDefault();
+    try {
+      canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      // synthetic or already-released pointer
+    }
+    const left = e.clientX < window.innerWidth * 0.45;
+    if (left && joyId === null) {
+      joyId = e.pointerId;
+      touches.set(e.pointerId, { kind: "joy", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+      joystickEl.style.left = `${e.clientX - joystickEl.offsetWidth / 2}px`;
+      joystickEl.style.top = `${e.clientY - joystickEl.offsetHeight / 2}px`;
+      joystickEl.classList.add("held");
+      setJoystick(0, 0);
     } else {
-      dragging = true;
-      lastPointer = [e.clientX, e.clientY];
+      touches.set(e.pointerId, { kind: "look", x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, t0: performance.now(), moved: 0 });
     }
   });
 
   window.addEventListener("pointermove", (e) => {
-    if (!started || !overlayEl.hidden || activeDialogue) return;
-    if (document.pointerLockElement === canvas) {
-      player.yaw -= e.movementX * 0.0022;
-      player.pitch = clamp(player.pitch - e.movementY * 0.0022, -1.25, 1.25);
-    } else if (dragging && lastPointer) {
-      const dx = e.clientX - lastPointer[0];
-      const dy = e.clientY - lastPointer[1];
-      lastPointer = [e.clientX, e.clientY];
-      player.yaw -= dx * 0.0045;
-      player.pitch = clamp(player.pitch - dy * 0.0045, -1.25, 1.25);
+    if (e.pointerType === "mouse") {
+      if (!started || !overlayEl.hidden || activeDialogue) return;
+      if (document.pointerLockElement === canvas) {
+        player.yaw -= e.movementX * 0.0022;
+        player.pitch = clamp(player.pitch - e.movementY * 0.0022, -1.25, 1.25);
+      } else if (mouseDrag) {
+        const dx = e.clientX - mouseDrag[0];
+        const dy = e.clientY - mouseDrag[1];
+        mouseDrag = [e.clientX, e.clientY];
+        player.yaw -= dx * 0.0045;
+        player.pitch = clamp(player.pitch - dy * 0.0045, -1.25, 1.25);
+      }
+      return;
     }
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    if (t.kind === "joy") {
+      setJoystick(e.clientX - t.startX, e.clientY - t.startY);
+    } else if (!activeDialogue) {
+      const dx = e.clientX - t.x;
+      const dy = e.clientY - t.y;
+      t.moved += Math.abs(dx) + Math.abs(dy);
+      const k = lookScale();
+      player.yaw -= dx * k;
+      player.pitch = clamp(player.pitch - dy * k * 0.8, -1.1, 1.1);
+    }
+    t.x = e.clientX;
+    t.y = e.clientY;
   });
 
-  window.addEventListener("pointerup", () => {
-    dragging = false;
-    lastPointer = null;
-  });
-
-  // Touch virtual joystick
-  let joyId = null;
-  let joyCenter = [0, 0];
-  joystickEl.addEventListener("pointerdown", (e) => {
-    e.stopPropagation();
-    joyId = e.pointerId;
-    const rect = joystickEl.getBoundingClientRect();
-    joyCenter = [rect.left + rect.width / 2, rect.top + rect.height / 2];
-    joystickEl.setPointerCapture?.(e.pointerId);
-  });
-  joystickEl.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== joyId) return;
-    const maxR = 40;
-    const dx = clamp(e.clientX - joyCenter[0], -maxR, maxR);
-    const dy = clamp(e.clientY - joyCenter[1], -maxR, maxR);
-    joystickKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
-    touchMove.right = dx / maxR;
-    touchMove.forward = -dy / maxR;
-  });
-  const resetJoy = (e) => {
-    if (e.pointerId !== joyId) return;
-    joyId = null;
-    joystickKnobEl.style.transform = "";
-    touchMove.forward = 0;
-    touchMove.right = 0;
-  };
-  joystickEl.addEventListener("pointerup", resetJoy);
-  joystickEl.addEventListener("pointercancel", resetJoy);
+  function endTouch(e, cancelled) {
+    if (e.pointerType === "mouse") {
+      mouseDrag = null;
+      return;
+    }
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    touches.delete(e.pointerId);
+    if (t.kind === "joy") {
+      releaseJoystick();
+    } else if (!cancelled && t.moved < 12 && performance.now() - t.t0 < 300) {
+      triggerInteract(); // quick tap = interact with what's in focus
+    }
+  }
+  window.addEventListener("pointerup", (e) => endTouch(e, false));
+  window.addEventListener("pointercancel", (e) => endTouch(e, true));
 
   touchActBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     triggerInteract();
   });
+  const jumpOff = () => {
+    touchMove.jump = false;
+  };
   touchJumpBtn.addEventListener("pointerdown", (e) => {
     e.stopPropagation();
+    e.preventDefault();
     touchMove.jump = true;
   });
-  touchJumpBtn.addEventListener("pointerup", () => {
-    touchMove.jump = false;
-  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) touchJumpBtn.addEventListener(ev, jumpOff);
+  // Stop iOS pinch / double-tap zoom from hijacking the game view.
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
 
   // Resize canvas cleanly to DPR
+  // Adaptive resolution: phones start at ≤1.5× pixels and drop further if frames run slow.
+  let renderScale = 1;
+  let slowFrames = 0;
+  let fastFrames = 0;
+  function adaptResolution(dt) {
+    if (dt > 1 / 38) slowFrames++;
+    else if (dt < 1 / 55) fastFrames++;
+    if (slowFrames > 45) {
+      renderScale = Math.max(0.5, renderScale * 0.85);
+      slowFrames = fastFrames = 0;
+      resize();
+    } else if (fastFrames > 240 && renderScale < 1) {
+      renderScale = Math.min(1, renderScale / 0.9);
+      slowFrames = fastFrames = 0;
+      resize();
+    }
+  }
+
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2) * renderScale;
     const w = Math.max(1, Math.floor(window.innerWidth * dpr));
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -365,15 +493,46 @@ export async function bootWorld() {
       overlayEl.hidden = true;
       syncText();
     },
+    get dialogueOpen() { return Boolean(activeDialogue); },
   };
 
   let lastTs = performance.now();
   let worldTime = 0;
+  let lastFrame = null;
+
+  // Town clock: ?time=18.5 pins the start hour, ?dev shows a scrubber; otherwise local time.
+  const params = new URLSearchParams(location.search);
+  const pinned = params.has("time") ? Number(params.get("time")) : NaN;
+  let townHour = Number.isFinite(pinned) ? wrapHour(pinned) : entryHour();
+  let clockPaused = params.has("pause");
+  const clockEl = document.getElementById("clock-badge");
+  const scrubEl = document.getElementById("time-scrub");
+  if (scrubEl && params.has("dev")) {
+    scrubEl.hidden = false;
+    scrubEl.value = String(townHour);
+    scrubEl.addEventListener("input", () => {
+      townHour = Number(scrubEl.value);
+    });
+  }
+  window.__WORLD__.setHour = (h) => {
+    townHour = wrapHour(h);
+  };
+  window.__WORLD__.capture = () => (renderer.capture && lastFrame ? renderer.capture(canvas.width, canvas.height, lastFrame) : null);
+  window.__WORLD__.pauseClock = (on = true) => {
+    clockPaused = on;
+  };
+  Object.defineProperty(window.__WORLD__, "hour", { get: () => townHour });
 
   function tick(ts) {
-    const dt = Math.min((ts - lastTs) / 1000, 0.05);
+    const rawDt = (ts - lastTs) / 1000;
+    const dt = Math.min(rawDt, 0.05);
     lastTs = ts;
+    if (started && !document.hidden && rawDt < 0.5) adaptResolution(rawDt);
     worldTime += reducedMotion ? dt * 0.25 : dt;
+    if (!clockPaused) townHour = wrapHour(townHour + dt / SECONDS_PER_HOUR);
+    if (clockEl) clockEl.textContent = formatHour(townHour);
+    if (scrubEl && !scrubEl.hidden && document.activeElement !== scrubEl) scrubEl.value = String(townHour);
+    const env = skyAt(townHour);
 
     const { colliders, floors, interactables } = collectWorldGeometry(state, worldTime);
     const allColliders = [...colliders, ...npcColliders(worldTime, activeDialogue?.npcId)];
@@ -389,7 +548,7 @@ export async function bootWorld() {
         (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
         touchMove.right;
       const jump = keys.has("Space") || touchMove.jump;
-      const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
+      const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchMove.sprint;
       stepPlayer(player, { forward, right, jump, sprint }, dt, { colliders: allColliders, floors, reducedMotion });
     }
 
@@ -399,10 +558,17 @@ export async function bootWorld() {
     const c = UI_COPY[lang] || UI_COPY.zh;
     hintStripEl.textContent = player.sitting ? c.sitHint : c.hint;
 
-    focusedItem = started && overlayEl.hidden && !activeDialogue ? findFocusedInteractable(player, allInteractables) : null;
+    focusedItem = started && overlayEl.hidden && !activeDialogue ? findFocusedInteractable(player, allInteractables, isTouch ? 0.4 : 0.62) : null;
     reticleEl.classList.toggle("focused", Boolean(focusedItem));
-    if (focusedItem) {
-      promptTextEl.textContent = focusedItem.label[lang] || focusedItem.label.zh;
+    touchActBtn.classList.toggle("idle", !focusedItem);
+    const focusLabel = focusedItem ? focusedItem.label[lang] || focusedItem.label.zh : "";
+    if (isTouch) {
+      // Phones: the big action button carries the prompt; no floating key-cap over the joystick.
+      promptEl.hidden = true;
+      const actText = focusLabel || c.act;
+      if (touchActBtn.textContent !== actText) touchActBtn.textContent = actText;
+    } else if (focusedItem) {
+      promptTextEl.textContent = focusLabel;
       promptEl.hidden = false;
     } else {
       promptEl.hidden = true;
@@ -411,11 +577,12 @@ export async function bootWorld() {
     // Build Drawing frame using site/show/draw.js + site/show/looks.js
     const aspect = canvas.width / Math.max(1, canvas.height);
     const cam = makeCamera(cameraFromPlayer(player, aspect, 62));
-    const drawing = new Drawing(WORLD_LOOK, cam, worldTime);
+    const drawing = new WorldDrawing(WORLD_LOOK, cam, worldTime, env, { realShadows: renderer.realShadows, shadowSize: renderer.shadowSize });
     drawWorld(drawing, worldTime, state, player);
     drawNpcs(drawing, worldTime, player, activeDialogue?.npcId);
 
-    renderer.render(canvas.width, canvas.height, drawing.frame());
+    lastFrame = drawing.frame();
+    renderer.render(canvas.width, canvas.height, lastFrame);
     requestAnimationFrame(tick);
   }
 

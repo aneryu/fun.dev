@@ -1,0 +1,89 @@
+// Touch-control check for /world (390×844 phone): floating left joystick and right-side look at
+// the same time, run by pushing the stick out, release stops, quick tap interacts.
+// Pointer events are dispatched inside the page so the result doesn't depend on headless input
+// timing, and ?nocanvas skips drawing so software-rendered headless frames stay fast. Usage: node scripts/world-touch.mjs
+import { createStaticServer } from "./dev.mjs";
+import { connectCDP, evaluate, startHeadlessChrome, waitForCondition } from "./cdp.mjs";
+
+const server = createStaticServer();
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const browser = await startHeadlessChrome({ width: 390, height: 844 });
+const { cdp, ws } = await connectCDP(browser.wsUrl);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = false;
+const check = (ok, msg) => {
+  console.log(`${ok ? "✓" : "✗"} ${msg}`);
+  if (!ok) failed = true;
+};
+try {
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+  const send = (m, p) => cdp.send(m, p, sessionId);
+  const ev = (expr) => evaluate(cdp, sessionId, expr);
+  await send("Page.enable", {});
+  await send("Runtime.enable", {});
+  // Headless only ticks requestAnimationFrame for a focused, front tab.
+  await send("Page.bringToFront", {});
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/world?time=12&pause&nocanvas` });
+  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend)`, 20000);
+  await ev(`document.getElementById("enter-btn").click()`);
+  await ev(`window.__p = (type, id, x, y) => {
+    const target = type === "pointerdown" ? document.getElementById("stage") : window;
+    target.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: id === 1 }));
+  }`);
+  const get = async () => JSON.parse(await ev(`JSON.stringify({ x: __WORLD__.player.x, z: __WORLD__.player.z, yaw: __WORLD__.player.yaw })`));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  check(await ev(`document.getElementById("touch-controls").classList.contains("active")`), "touch controls shown on a touch device");
+
+  // Tap-to-interact at the noticeboard.
+  await ev(`Object.assign(__WORLD__.player, { x: 4.5, z: -2.2, yaw: 3.14, pitch: 0 })`);
+  await sleep(400);
+  await ev(`__p("pointerdown", 7, 280, 420); __p("pointerup", 7, 281, 421)`);
+  await sleep(200);
+  check(await ev(`__WORLD__.dialogueOpen`), "quick tap on the right side opens the focused noticeboard");
+  await ev(`window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }))`);
+  await sleep(100);
+
+  // Two fingers: left joystick + right look.
+  await ev(`Object.assign(__WORLD__.player, { x: 0, z: 8.5, yaw: -1.57, pitch: 0 })`);
+  await sleep(200);
+  const a = await get();
+  await ev(`__p("pointerdown", 1, 90, 650); __p("pointerdown", 2, 300, 500)`);
+  for (let i = 1; i <= 20; i++) {
+    await ev(`__p("pointermove", 1, 90, ${650 - Math.min(48, i * 4)}); __p("pointermove", 2, ${300 - i * 3}, 500)`);
+    await sleep(40);
+  }
+  const b = await get();
+  const expectYaw = 60 * (2.8 / 390);
+  check(dist(a, b) > 0.8, `joystick walks while the other finger looks (moved ${dist(a, b).toFixed(2)} m)`);
+  check(Math.abs(b.yaw - a.yaw - expectYaw) < 0.01, `look follows only the right finger (Δyaw ${(b.yaw - a.yaw).toFixed(3)} vs ${expectYaw.toFixed(3)})`);
+  await ev(`__p("pointerup", 2, 240, 500)`);
+  await sleep(400);
+  const c = await get();
+  check(dist(b, c) > 0.3 && Math.abs(c.yaw - b.yaw) < 1e-6, "lifting the look finger keeps walking and doesn't turn");
+  check(!(await ev(`__WORLD__.dialogueOpen`)), "a look drag is not mistaken for a tap");
+  await ev(`__p("pointermove", 1, 90, 560)`);
+  check(await ev(`document.getElementById("joystick").classList.contains("running")`), "pushing the stick past the rim switches to running");
+  await sleep(400);
+  const r0 = await get();
+  await sleep(500);
+  const r1 = await get();
+  const runSpeed = dist(r0, r1) / 0.5;
+  check(runSpeed > 5, `running speed ${runSpeed.toFixed(1)} m/s`);
+  await ev(`__p("pointerup", 1, 90, 560)`);
+  await sleep(150);
+  const d = await get();
+  await sleep(400);
+  const e = await get();
+  check(dist(d, e) < 0.01, "releasing the stick stops the player");
+  check(!(await ev(`document.documentElement.scrollWidth > innerWidth`)), "no horizontal overflow at 390 px");
+} finally {
+  ws.close();
+  browser.proc.kill();
+  server.close();
+}
+process.exit(failed ? 1 : 0);

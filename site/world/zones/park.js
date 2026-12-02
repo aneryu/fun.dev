@@ -2,7 +2,7 @@
 // and park benches where you can sit beside the pond.
 
 import { PALETTE, surface, tint } from "../palette.js";
-import { drawNaturalTree, drawSlattedBench } from "../props.js";
+import { drawNaturalTree, drawSlattedBench, drawSwanLamp } from "../props.js";
 
 const TREES = [
   { x: -13.2, z: -4.2, h: 3.8, r: 1.15, crown: tint(PALETTE.yellow, 0.5) },
@@ -23,6 +23,8 @@ export const parkZone = {
       { x0: -21.2, x1: -14.8, z0: -14.2, z1: -8.8, yMax: 2.0 },
       // Tree trunks
       ...TREES.map((tr) => ({ x0: tr.x - 0.35, x1: tr.x + 0.35, z0: tr.z - 0.35, z1: tr.z + 0.35, yMax: tr.h })),
+      // Park streetlamp
+      { x0: -15.8, x1: -15.4, z0: -6.0, z1: -5.6, yMax: 4.6 },
       // Two park benches
       { x0: -19.6, x1: -16.8, z0: -7.5, z1: -6.8, yMax: 0.8 },
       { x0: -14.1, x1: -13.4, z0: -12.8, z1: -10.2, yMax: 0.8 },
@@ -63,6 +65,7 @@ export const parkZone = {
   },
 
   draw(d, t) {
+    drawSwanLamp(d, -15.6, -5.8, -1);
     const look = d.look;
     const paper = look.paper;
 

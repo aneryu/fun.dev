@@ -3,7 +3,7 @@
 
 import { clamp } from "../../show/math.js";
 import { PALETTE, surface, tint } from "../palette.js";
-import { drawPottedPlant, drawSlattedBench, drawTelescope } from "../props.js";
+import { LAMP_WARM, drawPottedPlant, drawSlattedBench, drawTelescope } from "../props.js";
 
 const DECK_Y = 3.2;
 const RAMP_X0 = -1.7;
@@ -98,6 +98,17 @@ export const terraceZone = {
   },
 
   draw(d) {
+    // Pergola lantern (hangs from the beams; lights the bench at night)
+    {
+      const on = d.env ? d.env.lamps : 0;
+      const lp = [-5.1, DECK_Y + 2.45, -24.2];
+      d.line([lp[0], DECK_Y + 2.9, lp[2]], [lp[0], lp[1] + 0.14, lp[2]], { width: 0.5 });
+      d.ball(lp, 0.13, { fill: d.glow ? d.glow([1.0, 0.84, 0.5], on) : PALETTE.yellow }, { width: 0.55 });
+      if (d.light) {
+        d.light([lp[0], lp[1] - 0.2, lp[2]], LAMP_WARM, 8, 1.2 * on);
+        d.halo(lp, LAMP_WARM, 0.8, on);
+      }
+    }
     const look = d.look;
     const paper = look.paper;
     const baseFill = surface(look, "plaza", tint(look.tone, 0.45, paper));

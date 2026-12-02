@@ -57,8 +57,22 @@ function drawSkyAndHorizon(d, t) {
     d.stroke([r.p0, r.peak, r.p1], { width: 0.6, alpha: 0.35, wobble: 1.4 });
   }
 
-  // Warm Duck Yellow sun disc high in the south-east sky
-  d.ball([26, 22, 34], 2.2, { fill: PALETTE.yellow }, { width: 0.7, alpha: 0.85 });
+  // Paper ground sheet (the sky pass would otherwise show below the horizon)
+  const G = 190;
+  d.quad([-G, -0.02, -G], [G, -0.02, -G], [G, -0.02, G], [-G, -0.02, G], tint(PALETTE.tone, 0.3, paper));
+
+  // WebGL2 has no sky shader: draw the sun / moon as discs on the sky dome instead.
+  const env = d.env;
+  if (env && !d.realShadows) {
+    if (env.sunVisible > 0.05) {
+      const s = env.sunDir;
+      d.ball([s[0] * 120, s[1] * 120, s[2] * 120], 4.2, { fill: d.glow(env.sunColor) }, { width: 0, alpha: 0 });
+    }
+    if (env.moonVisible > 0.05) {
+      const m = env.moonDir;
+      d.ball([m[0] * 120, m[1] * 120, m[2] * 120], 3.2, { fill: d.glow([0.93, 0.93, 0.88]) }, { width: 0, alpha: 0 });
+    }
+  }
   void t;
 }
 

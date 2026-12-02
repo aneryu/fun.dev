@@ -4,6 +4,7 @@
 // rendered cleanly on warm paper with crisp hand-drawn ink lines and focused colour accents.
 
 import { PALETTE, tint } from "./palette.js";
+import { scheduleLevel } from "./clock.js";
 
 function rotXZ(x, z, yaw) {
   const c = Math.cos(yaw);
@@ -64,8 +65,15 @@ export function drawYellowBus(d, bx, bz) {
   d.box({ at: [bx - 4.18, 0.56, bz], size: [0.16, 0.2, 2.28], fill: paper }, { width: 0.7 });
   // Headlights & rear taillights
   for (const hz of [-0.78, 0.78]) {
-    d.tube([bx + 4.08, 1.02, bz + hz], 0.13, [bx + 4.16, 1.02, bz + hz], 0.13, { fill: paper }, { width: 0.6 });
-    d.box({ at: [bx - 4.13, 1.02, bz + hz], size: [0.06, 0.22, 0.28], fill: PALETTE.orange }, { width: 0.55 });
+    const beams = d.env ? Math.max(d.env.lamps, 0) : 0;
+    d.tube([bx + 4.08, 1.02, bz + hz], 0.13, [bx + 4.16, 1.02, bz + hz], 0.13, { fill: d.glow ? d.glow([1, 0.97, 0.86], beams) : paper }, { width: 0.6 });
+    d.box({ at: [bx - 4.13, 1.02, bz + hz], size: [0.06, 0.22, 0.28], fill: d.glow ? d.glow([1, 0.3, 0.18], beams) : PALETTE.orange }, { width: 0.55 });
+  }
+  if (d.light && d.env && d.env.lamps > 0.01) {
+    // Headlight pool on the road ahead + warm cabin light
+    d.light([bx + 6.2, 0.9, bz], [1, 0.95, 0.82], 9, 1.4 * d.env.lamps);
+    for (const hz of [-0.78, 0.78]) d.halo([bx + 4.2, 1.02, bz + hz], [1, 0.95, 0.85], 0.6, d.env.lamps);
+    d.light([bx - 0.5, 2.2, bz], WINDOW_WARM, 5, 0.6 * d.env.lamps);
   }
   // Side-view mirrors on curved brackets
   for (const side of [-1, 1]) {
@@ -85,6 +93,9 @@ export function drawYellowBus(d, bx, bz) {
   }
   d.groundHatch([bx, 0, bz + 0.2], 4.2, 1.35, 0);
 }
+
+export const LAMP_WARM = [1.0, 0.78, 0.46];
+export const WINDOW_WARM = [1.0, 0.82, 0.52];
 
 // 2. Graceful Swan-Neck Streetlamp (stepped cast-iron base, tapered post, curved neck, bell shade)
 export function drawSwanLamp(d, x, z, dirZ = 1) {
@@ -108,7 +119,12 @@ export function drawSwanLamp(d, x, z, dirZ = 1) {
   const lx = x;
   const lz = z + dirZ * 0.96;
   d.tube([lx, 4.18, lz], 0.06, [lx, 3.92, lz], 0.24, { fill: PALETTE.blue, caps: [true, false] }, { width: 0.75 });
-  d.ball([lx, 3.88, lz], 0.1, { fill: PALETTE.yellow }, { width: 0.5 });
+  const on = d.env ? d.env.lamps : 0;
+  d.ball([lx, 3.88, lz], 0.1, { fill: d.glow ? d.glow([1.0, 0.86, 0.5], on) : PALETTE.yellow }, { width: 0.5 });
+  if (d.light) {
+    d.light([lx, 3.7, lz], LAMP_WARM, 11, 1.6 * on);
+    d.halo([lx, 3.86, lz], LAMP_WARM, 1, on);
+  }
 }
 
 // 3. Accurate Slatted Wooden Bench with Cast-Iron Legs & Armrests
@@ -142,6 +158,17 @@ export function drawTownhouse(d, b, fz) {
   const paper = d.look.paper;
   const wallFill = tint(PALETTE.tone, 0.22, paper); // crisp warm-ivory paper wall
   const glassFill = tint(PALETTE.blue, 0.34, paper);
+  // Night: ground floor and upstairs switch on/off on their own deterministic schedules.
+  const env = d.env;
+  const dark = env ? env.lamps : 0;
+  const downLit = env ? scheduleLevel(`house${b.x}:down`, env.hour, 18.6, 21.6, 1.4) * dark : 0;
+  const upLit = env ? scheduleLevel(`house${b.x}:up`, env.hour, 19.4, 23.0, 1.6) * dark : 0;
+  const downGlass = d.glow ? d.glow(WINDOW_WARM, downLit) : glassFill;
+  const upGlass = d.glow ? d.glow(WINDOW_WARM, upLit) : glassFill;
+  if (d.light) {
+    d.light([b.x + b.w * 0.16, 1.4, fz - 0.9], WINDOW_WARM, 6, 0.9 * downLit);
+    d.light([b.x, 3.6, fz - 0.8], WINDOW_WARM, 6, 0.7 * upLit);
+  }
 
   // Main architectural body + crisp 0.28m stone foundation plinth (勒脚收口)
   const plinthFill = tint(PALETTE.tone, 0.72, paper);
@@ -185,7 +212,7 @@ export function drawTownhouse(d, b, fz) {
 
   // Ground-floor mullioned shopfront display window + wooden sill
   const shopX = b.x + b.w * 0.16;
-  d.quad([shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02], glassFill);
+  d.quad([shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02], d.glow && downLit > 0 ? downGlass : glassFill);
   d.outline([[shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02]], { width: 0.72 });
   d.line([shopX, 0.7, fz - 0.03], [shopX, 2.02, fz - 0.03], { width: 0.55 });
   d.box({ at: [shopX, 0.62, fz - 0.08], size: [2.24, 0.1, 0.18], fill: paper }, { width: 0.6 });
@@ -217,7 +244,7 @@ export function drawTownhouse(d, b, fz) {
   // Upper windows with mullions, projecting sill & flanking coloured shutters
   for (const wx of [-b.w * 0.24, b.w * 0.24]) {
     const cx = b.x + wx;
-    d.quad([cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03], glassFill);
+    d.quad([cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03], upLit > 0 ? upGlass : glassFill);
     d.outline([[cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03]], { width: 0.68 });
     d.line([cx, 3.08, fz - 0.04], [cx, 4.18, fz - 0.04], { width: 0.45 });
     d.line([cx - 0.54, 3.63, fz - 0.04], [cx + 0.54, 3.63, fz - 0.04], { width: 0.45 });

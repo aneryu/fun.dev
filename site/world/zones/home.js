@@ -3,7 +3,7 @@
 
 import { clamp } from "../../show/math.js";
 import { PALETTE, surface, tint } from "../palette.js";
-import { drawDeskLamp, drawMug, drawPottedPlant } from "../props.js";
+import { WINDOW_WARM, drawDeskLamp, drawMug, drawPottedPlant } from "../props.js";
 
 export const HOME_BOUNDS = { x0: -10, x1: -2, z0: -10, z1: -2, h: 3.3, t: 0.22 };
 const DOOR_X0 = -6.75;
@@ -102,9 +102,17 @@ export const homeZone = {
     d.quad([-8.4, 0.012, -7.8], [-4.8, 0.012, -7.8], [-4.8, 0.012, -3.6], [-8.4, 0.012, -3.6], rugFill);
     d.outline([[-8.4, 0.015, -7.8], [-4.8, 0.015, -7.8], [-4.8, 0.015, -3.6], [-8.4, 0.015, -3.6]], { width: 0.7 });
 
-    // Sunlit floor patch from east window
+    // Sunlit floor patch from east window (drawn only where real shadows can't produce it)
     const sunFill = surface(look, "sun", PALETTE.yellow);
-    d.quad([-5.6, 0.02, -7.2], [-2.3, 0.02, -7.4], [-2.3, 0.02, -4.4], [-5.6, 0.02, -4.2], sunFill);
+    if (!d.realShadows) {
+      d.quad([-5.6, 0.02, -7.2], [-2.3, 0.02, -7.4], [-2.3, 0.02, -4.4], [-5.6, 0.02, -4.2], sunFill);
+    }
+    // Your own lights: ceiling bulb in the evening, desk lamp later
+    if (d.light && d.env) {
+      const evening = d.env.lamps;
+      d.light([-6.0, 2.9, -6.0], WINDOW_WARM, 8, 1.0 * evening);
+      d.light([-2.95, 1.3, -8.6], WINDOW_WARM, 4, 0.8 * evening);
+    }
 
     // Solid 0.22m-thick walls (prevents interior artwork/strokes from ever bleeding outside!)
     // North wall

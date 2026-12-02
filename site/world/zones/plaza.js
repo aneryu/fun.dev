@@ -2,7 +2,7 @@
 // community noticeboard, signpost, and sidewalk cafe seating.
 
 import { PALETTE, surface, tint } from "../palette.js";
-import { drawCafeSet } from "../props.js";
+import { drawCafeSet, drawSwanLamp } from "../props.js";
 
 export const plazaZone = {
   id: "plaza",
@@ -23,6 +23,9 @@ export const plazaZone = {
       // Pennant poles
       { x0: 14.22, x1: 14.58, z0: -2.78, z1: -2.42, yMax: 3.6 },
       { x0: 19.62, x1: 19.98, z0: -13.98, z1: -13.62, yMax: 3.6 },
+      // Plaza streetlamps
+      { x0: 3.0, x1: 3.4, z0: -14.6, z1: -14.2, yMax: 4.6 },
+      { x0: 20.2, x1: 20.6, z0: -11.2, z1: -10.8, yMax: 4.6 },
       // Perimeter planter boxes
       { x0: 18.85, x1: 20.15, z0: -2.95, z1: -2.05, yMax: 1.1 },
       { x0: 18.85, x1: 20.15, z0: -8.45, z1: -7.55, yMax: 1.1 },
@@ -139,6 +142,8 @@ export const plazaZone = {
     d.box({ at: [2.0, 1.68, -2.5], size: [0.95, 0.24, 0.06], fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
 
     // Sidewalk Bistro Cafe Sets with Ribbed Parasols & Strung Pennant Flags
+    drawSwanLamp(d, 3.2, -14.4, 1);
+    drawSwanLamp(d, 20.4, -11.0, -1);
     drawCafeSet(d, 16.6, -5.0, PALETTE.yellow);
     drawCafeSet(d, 16.6, -11.0, PALETTE.orange);
 
@@ -161,6 +166,20 @@ export const plazaZone = {
       const mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 - 0.36, (a[2] + b[2]) * 0.5];
       d.tri(a, b, mid, flagColors[i % flagColors.length]);
       d.outline([a, b, mid], { width: 0.5 });
+    }
+    // Café string lights: Milo switches them on with the street lamps and off when he closes
+    // (19:00 baseline; the simulation will drive this later).
+    const env = d.env;
+    const cafeOn = env ? env.lamps * (env.hour < (state?.cafeClose ?? 19) ? 1 : 0) : 0;
+    const bulbColor = [1.0, 0.8, 0.45];
+    for (let i = 1; i < 10; i++) {
+      const p = stringPts[i];
+      d.ball([p[0], p[1] - 0.06, p[2]], 0.05, { fill: d.glow ? d.glow(bulbColor, cafeOn) : PALETTE.yellow }, { width: 0.35 });
+      if (d.halo) d.halo([p[0], p[1] - 0.06, p[2]], bulbColor, 0.35, cafeOn);
+    }
+    if (d.light) {
+      d.light([15.8, 2.6, -5.2], bulbColor, 7, 0.9 * cafeOn);
+      d.light([18.3, 2.6, -10.6], bulbColor, 7, 0.9 * cafeOn);
     }
 
     // Perimeter planter boxes with rounded shrubs

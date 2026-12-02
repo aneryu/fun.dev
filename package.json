@@ -7,7 +7,7 @@
     "show:render": "node scripts/show-render.mjs",
     "check": "node scripts/check.mjs",
     "test": "node scripts/check.mjs && node --test",
-    "verify": "node scripts/check.mjs && node --test && node scripts/verify.mjs"
+    "verify": "node scripts/check.mjs && node --test && node scripts/verify.mjs && node scripts/world-touch.mjs"
   },
   "engines": {
     "node": ">=22"

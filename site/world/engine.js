@@ -161,7 +161,7 @@ export function cameraFromPlayer(player, aspect, fov = 62) {
 }
 
 // Pick the best interactable object in front of the player's gaze.
-export function findFocusedInteractable(player, interactables) {
+export function findFocusedInteractable(player, interactables, minDot = 0.62) {
   const eyeY = player.y + (player.sitting ? SIT_EYE_HEIGHT : EYE_HEIGHT);
   const dir = lookVector(player.yaw, player.pitch);
   let best = null;
@@ -175,7 +175,7 @@ export function findFocusedInteractable(player, interactables) {
     const maxDist = item.radius ?? 3.4;
     if (dist > maxDist || dist < 0.05) continue;
     const dot = (dx * dir[0] + dy * dir[1] + dz * dir[2]) / dist;
-    if (dot < 0.62) continue;
+    if (dot < minDot) continue;
     const score = dist * (1.35 - dot);
     if (score < bestScore) {
       bestScore = score;
