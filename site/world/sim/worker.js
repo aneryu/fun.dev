@@ -3,7 +3,7 @@
 //   { type: "init", startHour, seed, spawn }      → replies { type: "ready", snapshot }
 //   { type: "input", forward, right, jump, sprint, yaw, frozen }
 //   { type: "teleport", x, y, z }
-//   { type: "setHour", hour }                      (debug: jumps the clock)
+//   { type: "setHour", hour }                      (rebuilds the day and fast-forwards to hour)
 //   { type: "state", patch }                       (door open/closed etc. until P2 moves it here)
 //   { type: "pauseClock", paused }                 (debug: freeze the town clock, physics runs)
 //   { type: "act", verb, target?, topic?, ... }    (player actions: pickup/drop/throw/give/say/…)
@@ -16,21 +16,36 @@ import { DAY_START } from "../clock.js";
 let sim = null;
 let last = 0;
 let carry = 0;
+let config = null;
+let looping = false;
+
+// Build the day from 06:00 and replay it up to `hour` (entry, or a debug time jump), so the town
+// is exactly as it would be had you watched it all along.
+async function buildDay(hour, spawn) {
+  const Jolt = await loadJolt(); // a fresh WebAssembly instance: the previous day's memory goes
+  const physics = createJoltPhysics(Jolt);
+  sim = createSim(physics, { startHour: DAY_START, seed: config.seed, spawn, customs: config.customs });
+  const t0 = performance.now();
+  sim.fastForwardTo(hour);
+  postMessage({ type: "ready", snapshot: sim.snapshot(), ffMs: performance.now() - t0 });
+  last = performance.now();
+  carry = 0;
+}
 
 async function init(msg) {
-  const Jolt = await loadJolt();
-  const physics = createJoltPhysics(Jolt);
-  sim = createSim(physics, { startHour: DAY_START, seed: msg.seed, spawn: msg.spawn, customs: msg.customs || [] });
-  // Replay the day from 06:00 up to the entry hour so the town is in the right state.
-  const t0 = performance.now();
-  sim.fastForwardTo(msg.startHour);
-  const ffMs = performance.now() - t0;
-  postMessage({ type: "ready", snapshot: sim.snapshot(), ffMs });
-  last = performance.now();
-  loop();
+  config = { seed: msg.seed, customs: msg.customs || [] };
+  await buildDay(msg.startHour, msg.spawn);
+  if (!looping) {
+    looping = true;
+    loop();
+  }
 }
 
 function loop() {
+  if (!sim) {
+    setTimeout(loop, 4);
+    return;
+  }
   const now = performance.now();
   carry += Math.min(0.25, (now - last) / 1000);
   last = now;
@@ -59,7 +74,17 @@ onmessage = (e) => {
   else if (msg.type === "state") Object.assign(sim.state, msg.patch);
   else if (msg.type === "act") sim.act(msg);
   else if (msg.type === "setHour") {
-    // Debug scrubber: shift the start so the clock reads `hour` now (no replay).
-    sim.startHour = sim.startHour + (msg.hour - sim.hour());
+    // Time jump (debug scrubber / screenshots): rebuild the day up to that hour, keeping you where
+    // you stand and the clock's paused state.
+    const p = sim.physics.playerState();
+    const paused = !sim.clockRunning;
+    const busy = sim;
+    sim = null;
+    void busy;
+    buildDay(msg.hour, { x: p.x, y: p.y, z: p.z })
+      .then(() => {
+        sim.clockRunning = !paused;
+      })
+      .catch((err) => postMessage({ type: "error", message: String(err?.stack || err) }));
   } else if (msg.type === "pauseClock") sim.clockRunning = !msg.paused;
 };

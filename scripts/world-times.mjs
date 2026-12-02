@@ -71,7 +71,11 @@ try {
   for (const v of views) {
     const [x, y, z, yaw, pitch] = VIEWS[v];
     for (const h of times) {
-      await evaluate(cdp, sessionId, `(() => { window.__WORLD__.teleport(${x}, ${y}, ${z}, ${yaw}, ${pitch}); window.__WORLD__.setHour(${h}); })()`);
+      // Jumping in time rebuilds the day (fast-forward): wait for it, then place the camera.
+      const days = await evaluate(cdp, sessionId, `window.__WORLD__.days`);
+      await evaluate(cdp, sessionId, `window.__WORLD__.setHour(${h})`);
+      await waitForCondition(cdp, sessionId, `window.__WORLD__.days > ${days}`, 30000);
+      await evaluate(cdp, sessionId, `window.__WORLD__.teleport(${x}, ${y}, ${z}, ${yaw}, ${pitch})`);
       await new Promise((r) => setTimeout(r, Number(process.env.SETTLE_MS || 1500)));
       let data = (await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId)).data;
       if (backend === "WebGPU") {

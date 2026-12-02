@@ -213,7 +213,8 @@ export async function bootWorld() {
   let currentHour = startHour;
   if (dom.scrub && params.has("dev")) {
     dom.scrub.hidden = false;
-    dom.scrub.addEventListener("input", () => sim.setHour(Number(dom.scrub.value)));
+    // Jumping rebuilds the day, so do it when you let go of the slider.
+    dom.scrub.addEventListener("change", () => sim.setHour(Number(dom.scrub.value)));
   }
   // Verification / debug hooks.
   window.__WORLD__ = {
@@ -225,6 +226,9 @@ export async function bootWorld() {
     sim: "worker",
     get staticStats() {
       return staticLayer.stats;
+    },
+    get days() {
+      return sim.days;
     },
     get dialogueOpen() {
       return dialogue.open;

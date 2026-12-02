@@ -10,6 +10,8 @@ const house = (id) => {
     door: [g.doorX, g.fz - 0.9],
     inside: [(g.inner.x0 + g.inner.x1) / 2, g.inner.z0 + 1.2],
     table: [(g.inner.x0 + g.inner.x1) / 2, g.inner.z1 - 2.6],
+    tableYaw: 0, // the chair faces the table (+z, towards the back wall)
+    insideYaw: 0,
   };
 };
 
@@ -168,7 +170,7 @@ export function resolvePlace(name) {
   const [a, b] = name.split(".");
   const p = PLACES[a];
   if (!b) return p;
-  return { at: p[b], yaw: p.yaw };
+  return { at: p[b], yaw: p[`${b}Yaw`] ?? p.yaw };
 }
 
 // ---- reality rules (docs/world-modules.md §3.5) ----------------------------------------------------

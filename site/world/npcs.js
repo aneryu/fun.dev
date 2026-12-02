@@ -544,7 +544,8 @@ export function agentPose(npc, a, t, player) {
   return pose;
 }
 
-export function drawAgents(d, agents, t, player, talkingTo = null) {
+// drawHeld(kind, handPosition, yaw): draws whatever a resident carries, in their right hand.
+export function drawAgents(d, agents, t, player, talkingTo = null, drawHeld = null) {
   const eye = d.camera.eye;
   const fwd = d.camera.forward;
   const baseDetail = d.figureDetail;
@@ -563,6 +564,7 @@ export function drawAgents(d, agents, t, player, talkingTo = null) {
     const joints = solvePose(npc.fig, pose);
     const enriched = { ...pose, head: joints.head, chest: joints.chest };
     drawJoints(d, npc.fig, npc.character, npc.body, joints, { pose: enriched, past: () => enriched, wind: [0.35, 0, 0.15] });
+    if (drawHeld && a.holding && joints.handR) drawHeld(a.holding, [joints.handR[0], joints.handR[1] - 0.04, joints.handR[2]], a.yaw);
   }
   d.figureDetail = baseDetail;
 }

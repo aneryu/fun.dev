@@ -102,10 +102,13 @@ export function startSim({ startHour, seed = 20261202, spawn, customs = [], time
       }
       const now = performance.now() / 1000;
       if (msg.type === "ready") {
+        // First start, or a rebuilt day after a time jump: start interpolating afresh.
         clearTimeout(timer);
+        prev = null;
         next = msg.snapshot;
         nextAt = now;
         client.ffMs = msg.ffMs;
+        client.days = (client.days || 0) + 1;
         resolve(client);
         return;
       }

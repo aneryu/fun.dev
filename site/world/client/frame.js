@@ -19,7 +19,7 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
   d.drawItem = (kind, pos, yaw) => drawItem(d, kind, pos, yaw);
   drawWorld(d, time, state, view);
   if (life) {
-    drawAgents(d, life.agents, time, view, talkingTo);
+    drawAgents(d, life.agents, time, view, talkingTo, (kind, hand, yaw) => drawItem(d, kind, hand, yaw));
     drawProps(d, bodyMap, life, view);
   }
   const frame = d.frame();
@@ -27,13 +27,12 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
   return { frame, cam };
 }
 
-// Loose bodies (crates, dropped/thrown items), items carried by residents, and the one in your
+// Loose bodies (crates, dropped/thrown items), keys pinned on the board, and the one in your
 // hand (first-person, lower right).
 function drawProps(d, bodyMap, life, view) {
   for (const [id, b] of bodyMap) {
     if (CRATE_SIZES[id]) drawCrate(d, [b[0], b[1], b[2]], [b[3], b[4], b[5], b[6]], CRATE_SIZES[id]);
   }
-  const agents = new Map(life.agents.map((a) => [a.id, a]));
   for (const it of life.items) {
     if (it.holder === null) {
       const b = bodyMap.get(it.id);
@@ -43,13 +42,6 @@ function drawProps(d, bodyMap, life, view) {
     if (it.holder === "board" && it.kind === "keys") {
       drawItem(d, "keys", [3.9, 1.12, -3.96], 0, 1.4);
       continue;
-    }
-    const a = agents.get(it.holder);
-    if (a && a.mode !== "hidden" && a.holding === it.kind) {
-      const fx = Math.sin(a.yaw);
-      const fz = Math.cos(a.yaw);
-      const hy = a.mode === "sit" ? 0.75 : 0.95;
-      drawItem(d, it.kind, [a.x + fx * 0.3 - fz * 0.2, a.y + hy, a.z + fz * 0.3 + fx * 0.2], a.yaw, 1);
     }
   }
   const hand = life.player.hand;
