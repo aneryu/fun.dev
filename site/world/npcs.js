@@ -564,6 +564,7 @@ export function npcColliders(t, activeTalkId = null) {
     const pose = npcPoseAt(npc, t, null, activeTalkId);
     const yBase = npc.y ?? npc.basePos?.[1] ?? 0;
     return {
+      id: `npc-${npc.id}`,
       x0: pose.pelvis[0] - r,
       x1: pose.pelvis[0] + r,
       z0: pose.pelvis[2] - r,
@@ -574,19 +575,34 @@ export function npcColliders(t, activeTalkId = null) {
   });
 }
 
+// Level of detail: full figures within 15 m, medium to 40 m, simplified (fewer segments, no motion
+// trails) out to 90 m, nothing beyond; figures behind the camera are skipped.
+export const NPC_FULL_DIST = 40;
+export const NPC_MAX_DIST = 90;
+
 export function drawNpcs(d, t, player, activeTalkId = null) {
   const eye = d.camera.eye;
+  const fwd = d.camera.forward;
+  const baseDetail = d.figureDetail;
   for (const npc of NPCS) {
     const pose = npcPoseAt(npc, t, player, activeTalkId);
-    const dist = Math.hypot(pose.pelvis[0] - eye[0], pose.pelvis[2] - eye[2]);
-    if (dist > 45) continue;
+    const dx = pose.pelvis[0] - eye[0];
+    const dz = pose.pelvis[2] - eye[2];
+    const dist = Math.hypot(dx, dz);
+    if (dist > NPC_MAX_DIST) continue;
+    if (dist > 2.5 && fwd && (dx * fwd[0] + dz * fwd[2]) / dist < -0.35) continue;
+    const near = dist <= NPC_FULL_DIST;
+    d.figureDetail = (baseDetail ?? 1) * (dist < 15 ? 1 : near ? 0.6 : 0.35);
     const joints = solvePose(npc.fig, pose);
     const enrichedPose = { ...pose, head: joints.head, chest: joints.chest };
-    const past = (dt) => {
-      const pp = npcPoseAt(npc, Math.max(0, t - dt), null, activeTalkId);
-      const pj = solvePose(npc.fig, pp);
-      return { ...pp, head: pj.head, chest: pj.chest };
-    };
+    const past = near
+      ? (dt) => {
+          const pp = npcPoseAt(npc, Math.max(0, t - dt), null, activeTalkId);
+          const pj = solvePose(npc.fig, pp);
+          return { ...pp, head: pj.head, chest: pj.chest };
+        }
+      : () => enrichedPose;
     drawJoints(d, npc.fig, npc.character, npc.body, joints, { pose: enrichedPose, past, wind: [0.35, 0, 0.15] });
   }
+  d.figureDetail = baseDetail;
 }

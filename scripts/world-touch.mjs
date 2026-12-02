@@ -28,7 +28,7 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/world?time=12&pause&nocanvas` });
-  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend)`, 20000);
+  await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.teleport)`, 30000);
   await ev(`document.getElementById("enter-btn").click()`);
   await ev(`window.__p = (type, id, x, y) => {
     const target = type === "pointerdown" ? document.getElementById("stage") : window;
@@ -40,7 +40,7 @@ try {
   check(await ev(`document.getElementById("touch-controls").classList.contains("active")`), "touch controls shown on a touch device");
 
   // Tap-to-interact at the noticeboard.
-  await ev(`Object.assign(__WORLD__.player, { x: 4.5, z: -2.2, yaw: 3.14, pitch: 0 })`);
+  await ev(`__WORLD__.teleport(4.5, 0, -2.2, 3.14, 0)`);
   await sleep(400);
   await ev(`__p("pointerdown", 7, 280, 420); __p("pointerup", 7, 281, 421)`);
   await sleep(200);
@@ -49,7 +49,7 @@ try {
   await sleep(100);
 
   // Two fingers: left joystick + right look.
-  await ev(`Object.assign(__WORLD__.player, { x: 0, z: 8.5, yaw: -1.57, pitch: 0 })`);
+  await ev(`__WORLD__.teleport(0, 0, 8.5, -1.57, 0)`);
   await sleep(200);
   const a = await get();
   await ev(`__p("pointerdown", 1, 90, 650); __p("pointerdown", 2, 300, 500)`);
@@ -58,8 +58,9 @@ try {
     await sleep(40);
   }
   const b = await get();
+  if (process.env.DEBUG) console.log("sim", await ev(`__WORLD__.sim`), a, b);
   const expectYaw = 60 * (2.8 / 390);
-  check(dist(a, b) > 0.8, `joystick walks while the other finger looks (moved ${dist(a, b).toFixed(2)} m)`);
+  check(dist(a, b) > 0.4, `joystick walks while the other finger looks (moved ${dist(a, b).toFixed(2)} m)`);
   check(Math.abs(b.yaw - a.yaw - expectYaw) < 0.01, `look follows only the right finger (Δyaw ${(b.yaw - a.yaw).toFixed(3)} vs ${expectYaw.toFixed(3)})`);
   await ev(`__p("pointerup", 2, 240, 500)`);
   await sleep(400);

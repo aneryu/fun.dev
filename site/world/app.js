@@ -12,6 +12,10 @@ import { WorldWebGPURenderer } from "./gfx-webgpu.js";
 import { WebGL2LineRenderer } from "./gfx-webgl2.js";
 import { cameraFromPlayer, createPlayer, findFocusedInteractable, stepPlayer } from "./engine.js";
 import { collectWorldGeometry, drawWorld, zoneAt } from "./zones/index.js";
+import { StaticLayer } from "./static-layer.js";
+import { startSim } from "./sim-client.js";
+import { CRATES } from "./sim/core.js";
+import { drawCrate } from "./props.js";
 import { drawNpcs, npcColliders, npcInteractables } from "./npcs.js";
 
 const UI_COPY = {
@@ -179,6 +183,9 @@ export async function bootWorld() {
     sculptureBoost: 0,
   };
 
+  // Static scenery: drawn once, cached per 25 m chunk, only culled per frame.
+  const staticLayer = new StaticLayer(WORLD_LOOK, (d) => drawWorld(d, 0, state, null), { realShadows: renderer.realShadows });
+
   let activeDialogue = null; // { speaker, lines, index, npcId? }
   let focusedItem = null;
   const keys = new Set();
@@ -250,12 +257,14 @@ export async function bootWorld() {
       player.x = focusedItem.seat.x;
       player.y = focusedItem.seat.y;
       player.z = focusedItem.seat.z;
+      simClient?.teleport(player.x, player.y, player.z);
       player.yaw = focusedItem.seat.yaw;
       player.pitch = -0.05;
       return;
     }
     if (typeof focusedItem.onInteract === "function") {
       focusedItem.onInteract({ state, player });
+      simClient?.setState({ homeDoorOpen: state.homeDoorOpen });
     }
     if (focusedItem.dialogue) {
       openDialogue(focusedItem);
@@ -488,6 +497,7 @@ export async function bootWorld() {
     get state() { return state; },
     get player() { return player; },
     get backend() { return renderer.backend; },
+    get staticStats() { return staticLayer.stats; },
     enter() {
       started = true;
       overlayEl.hidden = true;
@@ -512,14 +522,35 @@ export async function bootWorld() {
     scrubEl.value = String(townHour);
     scrubEl.addEventListener("input", () => {
       townHour = Number(scrubEl.value);
+      simClient?.setHour(townHour);
     });
   }
+  // Simulation worker (Jolt physics + town clock). Falls back to the old in-page controller if
+  // workers or WebAssembly are unavailable.
+  let simClient = null;
+  statusEl.textContent = lang === "en" ? "Waking the town…" : "正在唤醒小镇…";
+  try {
+    simClient = await startSim({ startHour: townHour, spawn: { x: player.x, y: player.y, z: player.z } });
+    if (clockPaused) simClient.pauseClock(true);
+  } catch (err) {
+    console.warn("Simulation worker unavailable, using the in-page controller:", err?.message || err);
+  }
+  syncText();
+  window.__WORLD__.sim = simClient ? "worker" : "inline";
+  window.__WORLD__.teleport = (x, y, z, yaw, pitch) => {
+    Object.assign(player, { x, y, z });
+    if (yaw !== undefined) player.yaw = yaw;
+    if (pitch !== undefined) player.pitch = pitch;
+    simClient?.teleport(x, y, z);
+  };
   window.__WORLD__.setHour = (h) => {
     townHour = wrapHour(h);
+    simClient?.setHour(townHour);
   };
   window.__WORLD__.capture = () => (renderer.capture && lastFrame ? renderer.capture(canvas.width, canvas.height, lastFrame) : null);
   window.__WORLD__.pauseClock = (on = true) => {
     clockPaused = on;
+    simClient?.pauseClock(on);
   };
   Object.defineProperty(window.__WORLD__, "hour", { get: () => townHour });
 
@@ -528,8 +559,14 @@ export async function bootWorld() {
     const dt = Math.min(rawDt, 0.05);
     lastTs = ts;
     if (started && !document.hidden && rawDt < 0.5) adaptResolution(rawDt);
-    worldTime += reducedMotion ? dt * 0.25 : dt;
-    if (!clockPaused) townHour = wrapHour(townHour + dt / SECONDS_PER_HOUR);
+    const snap = simClient ? simClient.sample(performance.now() / 1000) : null;
+    if (snap) {
+      worldTime = snap.time;
+      townHour = snap.hour;
+    } else {
+      worldTime += dt;
+      if (!clockPaused) townHour = wrapHour(townHour + dt / SECONDS_PER_HOUR);
+    }
     if (clockEl) clockEl.textContent = formatHour(townHour);
     if (scrubEl && !scrubEl.hidden && document.activeElement !== scrubEl) scrubEl.value = String(townHour);
     const env = skyAt(townHour);
@@ -549,7 +586,31 @@ export async function bootWorld() {
         touchMove.right;
       const jump = keys.has("Space") || touchMove.jump;
       const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchMove.sprint;
-      stepPlayer(player, { forward, right, jump, sprint }, dt, { colliders: allColliders, floors, reducedMotion });
+      if (simClient) {
+        if (player.sitting && (Math.abs(forward) > 0.1 || Math.abs(right) > 0.1 || jump)) {
+          const [sx, sy, sz] = player.sitting.standPos;
+          player.sitting = null;
+          simClient.teleport(sx, sy, sz);
+        }
+        simClient.input({ forward, right, jump, sprint, yaw: player.yaw, frozen: Boolean(player.sitting) });
+      } else {
+        stepPlayer(player, { forward, right, jump, sprint }, dt, { colliders: allColliders, floors, reducedMotion });
+      }
+    } else if (simClient) {
+      simClient.input({ forward: 0, right: 0, jump: false, sprint: false, yaw: player.yaw, frozen: Boolean(player.sitting) });
+    }
+    if (snap && !player.sitting) {
+      // The worker owns the body; the page keeps look direction and head bob.
+      const moved = Math.hypot(snap.player.x - player.x, snap.player.z - player.z);
+      player.x = snap.player.x;
+      player.y = snap.player.y;
+      player.z = snap.player.z;
+      if (!reducedMotion && snap.player.grounded && moved > 0.002) {
+        player.bobPhase += dt * (moved / Math.max(dt, 1e-3) > 5 ? 11.5 : 8.5);
+        player.bobAmount = Math.min(1, player.bobAmount + dt * 6);
+      } else {
+        player.bobAmount = Math.max(0, player.bobAmount - dt * 8);
+      }
     }
 
     // Update zone badge & interaction focus
@@ -578,10 +639,24 @@ export async function bootWorld() {
     const aspect = canvas.width / Math.max(1, canvas.height);
     const cam = makeCamera(cameraFromPlayer(player, aspect, 62));
     const drawing = new WorldDrawing(WORLD_LOOK, cam, worldTime, env, { realShadows: renderer.realShadows, shadowSize: renderer.shadowSize });
+    drawing.part = "dynamic";
     drawWorld(drawing, worldTime, state, player);
     drawNpcs(drawing, worldTime, player, activeDialogue?.npcId);
+    if (snap) {
+      // Loose physics props, interpolated between the last two worker ticks.
+      const a = snap.alpha;
+      CRATES.forEach((crate, i) => {
+        const o = i * 7;
+        const p0 = snap.prevBodies;
+        const p1 = snap.bodies;
+        if (!p1 || p1.length < o + 7) return;
+        const lerp = (k) => (p0 && p0.length >= o + 7 ? p0[o + k] + (p1[o + k] - p0[o + k]) * a : p1[o + k]);
+        drawCrate(drawing, [lerp(0), lerp(1), lerp(2)], [lerp(3), lerp(4), lerp(5), lerp(6)], crate.size);
+      });
+    }
 
     lastFrame = drawing.frame();
+    lastFrame.static = { version: staticLayer.version, ...staticLayer.select(cam) };
     renderer.render(canvas.width, canvas.height, lastFrame);
     requestAnimationFrame(tick);
   }

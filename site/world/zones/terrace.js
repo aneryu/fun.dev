@@ -99,7 +99,7 @@ export const terraceZone = {
 
   draw(d) {
     // Pergola lantern (hangs from the beams; lights the bench at night)
-    {
+    if (d.part !== "static") {
       const on = d.env ? d.env.lamps : 0;
       const lp = [-5.1, DECK_Y + 2.45, -24.2];
       d.line([lp[0], DECK_Y + 2.9, lp[2]], [lp[0], lp[1] + 0.14, lp[2]], { width: 0.5 });
@@ -109,6 +109,7 @@ export const terraceZone = {
         d.halo(lp, LAMP_WARM, 0.8, on);
       }
     }
+    if (d.part === "dynamic") return;
     const look = d.look;
     const paper = look.paper;
     const baseFill = surface(look, "plaza", tint(look.tone, 0.45, paper));

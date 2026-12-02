@@ -1,0 +1,118 @@
+// Deterministic town simulation core. Runs in a Web Worker in the browser and directly in Node
+// for tests. Fixed 60 Hz physics ticks, 10 Hz "think" ticks; no Math.random, no wall clock.
+//
+// P1 scope: the town clock, the player's physics body (Jolt CharacterVirtual), static scenery
+// colliders, kinematic movers (bus, door, residents — still driven by their scripted f(t)), and
+// a few loose crates you can shove. Residents become real agents in P2.
+
+import { collectWorldGeometry } from "../zones/index.js";
+import { npcColliders } from "../npcs.js";
+import { DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
+import { mulberry32 } from "./rng.js";
+
+export const TICK_HZ = 60;
+export const TICK_DT = 1 / TICK_HZ;
+export const THINK_EVERY = 6; // 10 Hz decisions
+
+export const WALK_SPEED = 4.2;
+export const SPRINT_SPEED = 6.6;
+export const JUMP_SPEED = 5.4;
+
+// Loose props for P1 (shove-able crates on the plaza and by the bus stop).
+export const CRATES = [
+  { id: "crate-1", pos: [8.2, 0.35, -11.6], size: [0.7, 0.7, 0.7] },
+  { id: "crate-2", pos: [8.2, 1.06, -11.6], size: [0.6, 0.6, 0.6] },
+  { id: "crate-3", pos: [9.2, 0.3, -12.1], size: [0.6, 0.6, 0.6] },
+  { id: "crate-4", pos: [-1.2, 0.25, 1.5], size: [0.5, 0.5, 0.5] },
+];
+
+function baseState() {
+  return { homeDoorOpen: true, homeDoorAnim: 1, sculptureAngle: 0, sculptureBoost: 0 };
+}
+
+export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 } } = {}) {
+  const sim = {
+    tick: 0,
+    clockTick: 0, // advances with tick unless the clock is paused (debug / screenshots)
+    clockRunning: true,
+    seed,
+    startHour: wrapHour(startHour),
+    rng: mulberry32(seed),
+    state: baseState(),
+    input: { forward: 0, right: 0, jump: false, sprint: false, yaw: 0, frozen: false },
+    physics,
+  };
+
+  // Static scenery: every collider without an id, at the start of the day.
+  const { colliders, floors } = collectWorldGeometry(sim.state, 0);
+  for (const c of colliders) if (!c.id) physics.addStaticBox(boxFromCollider(c));
+  for (const f of floors) physics.addFloor(f);
+  physics.addGround();
+  for (const c of CRATES) physics.addDynamicBox(c.id, c.pos, c.size, 18);
+  physics.createPlayer(spawn);
+  physics.optimize();
+
+  sim.time = () => sim.clockTick * TICK_DT;
+  sim.hour = () => wrapHour(sim.startHour + sim.time() / SECONDS_PER_HOUR);
+
+  sim.step = () => {
+    const t = sim.time();
+    // Movers driven by scripted time this tick.
+    const { colliders: now } = collectWorldGeometry(sim.state, t);
+    const movers = now.filter((c) => c.id);
+    for (const c of npcColliders(t, null)) movers.push(c);
+    physics.syncKinematics(movers.map((c) => ({ id: c.id, ...boxFromCollider(c) })), TICK_DT);
+
+    // Player intent → desired horizontal velocity.
+    const inp = sim.input;
+    let vx = 0;
+    let vz = 0;
+    if (!inp.frozen) {
+      const fx = Math.sin(inp.yaw);
+      const fz = Math.cos(inp.yaw);
+      const rx = -fz;
+      const rz = fx;
+      vx = fx * inp.forward + rx * inp.right;
+      vz = fz * inp.forward + rz * inp.right;
+      const mag = Math.hypot(vx, vz);
+      const speed = inp.sprint ? SPRINT_SPEED : WALK_SPEED;
+      if (mag > 1e-4) {
+        const k = (Math.min(1, mag) / mag) * speed;
+        vx *= k;
+        vz *= k;
+      }
+    }
+    physics.movePlayer(vx, vz, !inp.frozen && inp.jump ? JUMP_SPEED : 0, TICK_DT);
+    physics.step(TICK_DT);
+    sim.tick++;
+    if (sim.clockRunning) sim.clockTick++;
+  };
+
+  // Advance without a player watching (fast-forward to the entry hour).
+  sim.fastForwardTo = (hour) => {
+    const target = Math.round(((wrapHour(hour) - sim.startHour) * SECONDS_PER_HOUR) / TICK_DT);
+    const frozen = sim.input.frozen;
+    sim.input.frozen = true;
+    while (sim.clockTick < target) sim.step();
+    sim.input.frozen = frozen;
+  };
+
+  sim.snapshot = () => ({
+    tick: sim.tick,
+    time: sim.time(),
+    hour: sim.hour(),
+    player: physics.playerState(),
+    bodies: physics.readBodies(),
+  });
+
+  return sim;
+}
+
+export function boxFromCollider(c) {
+  const yMin = c.yMin ?? 0;
+  const yMax = c.yMax ?? 10;
+  return {
+    center: [(c.x0 + c.x1) / 2, (yMin + yMax) / 2, (c.z0 + c.z1) / 2],
+    half: [Math.max(0.01, (c.x1 - c.x0) / 2), Math.max(0.01, (yMax - yMin) / 2), Math.max(0.01, (c.z1 - c.z0) / 2)],
+  };
+}

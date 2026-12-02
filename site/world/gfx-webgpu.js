@@ -412,6 +412,33 @@ export class WorldWebGPURenderer {
     return buffer;
   }
 
+  // Static chunks are immutable: upload once per (chunk id, layer version).
+  staticBuffers(chunk, version) {
+    if (!this.staticCache) this.staticCache = new Map();
+    const key = chunk.id;
+    let e = this.staticCache.get(key);
+    if (e && e.version === version) return e;
+    if (e) {
+      e.fill?.destroy();
+      e.seg?.destroy();
+    }
+    const make = (data, count, stride) => {
+      if (!count) return null;
+      const buf = this.device.createBuffer({ size: Math.max(16, count * stride * 4), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(buf, 0, data.buffer, data.byteOffset, count * stride * 4);
+      return buf;
+    };
+    e = {
+      version,
+      fill: make(chunk.fills, chunk.fillCount, FILL_STRIDE),
+      seg: make(chunk.segs, chunk.segCount, SEG_STRIDE),
+      fillCount: chunk.fillCount,
+      segCount: chunk.segCount,
+    };
+    this.staticCache.set(key, e);
+    return e;
+  }
+
   writeUniforms(width, height, frame) {
     const u = this.uniforms;
     const env = frame.env;
@@ -473,11 +500,21 @@ export class WorldWebGPURenderer {
         depthStoreOp: "store",
       },
     });
-    if (frame.fillCount > 0 && !frame.studio) {
+    const stat = frame.static;
+    const casters = stat ? stat.casters.map((c) => this.staticBuffers(c, stat.version)) : [];
+    const visible = stat ? stat.visible.map((c) => this.staticBuffers(c, stat.version)) : [];
+    if (!frame.studio) {
       shadowPass.setPipeline(this.shadowPipeline);
       shadowPass.setBindGroup(0, this.bindGroup);
-      shadowPass.setVertexBuffer(0, fillBuffer);
-      shadowPass.draw(frame.fillCount);
+      for (const c of casters) {
+        if (!c.fill) continue;
+        shadowPass.setVertexBuffer(0, c.fill);
+        shadowPass.draw(c.fillCount);
+      }
+      if (frame.fillCount > 0) {
+        shadowPass.setVertexBuffer(0, fillBuffer);
+        shadowPass.draw(frame.fillCount);
+      }
     }
     shadowPass.end();
 
@@ -502,13 +539,23 @@ export class WorldWebGPURenderer {
       pass.draw(3);
     }
     pass.setBindGroup(1, this.shadowBindGroup);
+    pass.setPipeline(this.fillPipeline);
+    for (const c of visible) {
+      if (!c.fill) continue;
+      pass.setVertexBuffer(0, c.fill);
+      pass.draw(c.fillCount);
+    }
     if (frame.fillCount > 0) {
-      pass.setPipeline(this.fillPipeline);
       pass.setVertexBuffer(0, fillBuffer);
       pass.draw(frame.fillCount);
     }
+    pass.setPipeline(this.linePipeline);
+    for (const c of visible) {
+      if (!c.seg) continue;
+      pass.setVertexBuffer(0, c.seg);
+      pass.draw(4, c.segCount);
+    }
     if (frame.segCount > 0) {
-      pass.setPipeline(this.linePipeline);
       pass.setVertexBuffer(0, segBuffer);
       pass.draw(4, frame.segCount);
     }

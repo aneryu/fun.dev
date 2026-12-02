@@ -17,6 +17,7 @@ const forceGL = args.includes("--webgl2");
 const VIEWS = {
   street: [-3.5, 0, 0.8, 1.35, 0.02],
   plaza: [3.5, 0, -2.5, 2.2, 0.0],
+  crates: [5.0, 0, -9.5, 2.2, -0.15],
   park: [-12.0, 0, -3.0, -2.3, -0.05],
   terrace: [0.0, 3.2, -21.5, 3.14, -0.12],
   home: [-6.0, 0, -3.2, 3.14, -0.08],
@@ -47,18 +48,18 @@ try {
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, sessionId);
   await cdp.send("Page.navigate", { url: `${base}/world?time=12&pause${forceGL ? "" : "&nocanvas"}` }, sessionId);
   try {
-    await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend && window.__WORLD__.setHour)`, 20000);
+    await waitForCondition(cdp, sessionId, `Boolean(window.__WORLD__ && window.__WORLD__.backend && window.__WORLD__.teleport)`, 30000);
   } catch (err) {
     console.log("status:", await evaluate(cdp, sessionId, `document.getElementById("backend-status")?.textContent`), errors);
     throw err;
   }
   await evaluate(cdp, sessionId, `window.__WORLD__.enter()`);
   const backend = await evaluate(cdp, sessionId, `window.__WORLD__.backend`);
-  console.log("backend", backend);
+  console.log("backend", backend, "sim", await evaluate(cdp, sessionId, `window.__WORLD__.sim`));
   for (const v of views) {
     const [x, y, z, yaw, pitch] = VIEWS[v];
     for (const h of times) {
-      await evaluate(cdp, sessionId, `(() => { const p = window.__WORLD__.player; Object.assign(p, { x: ${x}, y: ${y}, z: ${z}, yaw: ${yaw}, pitch: ${pitch}, vy: 0 }); window.__WORLD__.setHour(${h}); })()`);
+      await evaluate(cdp, sessionId, `(() => { window.__WORLD__.teleport(${x}, ${y}, ${z}, ${yaw}, ${pitch}); window.__WORLD__.setHour(${h}); })()`);
       await new Promise((r) => setTimeout(r, 1500));
       let data = (await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId)).data;
       if (backend === "WebGPU") {

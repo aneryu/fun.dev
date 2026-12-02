@@ -234,6 +234,56 @@ export class WebGL2LineRenderer {
     gl.bindVertexArray(null);
   }
 
+  fillArray(buf) {
+    const { gl } = this;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, FILL_STRIDE * 4, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, FILL_STRIDE * 4, 12);
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  segArray(buf) {
+    const { gl } = this;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, SEG_STRIDE * 4, i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  // Static chunks are immutable: upload once per (chunk id, layer version).
+  staticArrays(chunk, version) {
+    const { gl } = this;
+    if (!this.staticCache) this.staticCache = new Map();
+    let e = this.staticCache.get(chunk.id);
+    if (e && e.version === version) return e;
+    const upload = (data) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      return buf;
+    };
+    e = {
+      version,
+      fillVao: chunk.fillCount ? this.fillArray(upload(chunk.fills)) : null,
+      segVao: chunk.segCount ? this.segArray(upload(chunk.segs)) : null,
+      fillCount: chunk.fillCount,
+      segCount: chunk.segCount,
+    };
+    this.staticCache.set(chunk.id, e);
+    return e;
+  }
+
   locations(prog) {
     const { gl } = this;
     const names = ["uViewProj", "uEye", "uPxScale", "uViewport", "uPersp", "uRefDist", "uBias", "uKeyDir", "uKeyColor",
@@ -275,7 +325,8 @@ export class WebGL2LineRenderer {
 
     const vp = toWebGLProj(frame.viewProj);
 
-    if (frame.fillCount > 0) {
+    const visible = frame.static ? frame.static.visible.map((c) => this.staticArrays(c, frame.static.version)) : [];
+    {
       gl.disable(gl.BLEND);
       gl.depthFunc(gl.LESS);
       gl.depthMask(true);
@@ -283,13 +334,20 @@ export class WebGL2LineRenderer {
       gl.uniformMatrix4fv(this.fillLoc.uViewProj, false, vp);
       gl.uniform3fv(this.fillLoc.uEye, frame.eye);
       this.setLighting(this.fillLoc, frame);
-      gl.bindVertexArray(this.fillVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.fillBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, frame.fills.subarray(0, frame.fillCount * FILL_STRIDE), gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.TRIANGLES, 0, frame.fillCount);
+      for (const c of visible) {
+        if (!c.fillVao) continue;
+        gl.bindVertexArray(c.fillVao);
+        gl.drawArrays(gl.TRIANGLES, 0, c.fillCount);
+      }
+      if (frame.fillCount > 0) {
+        gl.bindVertexArray(this.fillVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.fillBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, frame.fills.subarray(0, frame.fillCount * FILL_STRIDE), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, frame.fillCount);
+      }
     }
 
-    if (frame.segCount > 0) {
+    {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthFunc(gl.LEQUAL);
@@ -303,11 +361,19 @@ export class WebGL2LineRenderer {
       gl.uniform1f(this.lineLoc.uPersp, frame.persp);
       gl.uniform1f(this.lineLoc.uRefDist, frame.refDist);
       gl.uniform1f(this.lineLoc.uBias, 0.004);
-      gl.bindVertexArray(this.lineVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, frame.segs.subarray(0, frame.segCount * SEG_STRIDE), gl.DYNAMIC_DRAW);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.segCount);
+      for (const c of visible) {
+        if (!c.segVao) continue;
+        gl.bindVertexArray(c.segVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.segCount);
+      }
+      if (frame.segCount > 0) {
+        gl.bindVertexArray(this.lineVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, frame.segs.subarray(0, frame.segCount * SEG_STRIDE), gl.DYNAMIC_DRAW);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.segCount);
+      }
     }
+    gl.bindVertexArray(null);
     gl.depthMask(true);
   }
 }

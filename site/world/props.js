@@ -100,6 +100,17 @@ export const WINDOW_WARM = [1.0, 0.82, 0.52];
 // 2. Graceful Swan-Neck Streetlamp (stepped cast-iron base, tapered post, curved neck, bell shade)
 export function drawSwanLamp(d, x, z, dirZ = 1) {
   const paper = d.look.paper;
+  const lx = x;
+  const lz = z + dirZ * 0.96;
+  if (d.part !== "static") {
+    const on = d.env ? d.env.lamps : 0;
+    d.ball([lx, 3.88, lz], 0.1, { fill: d.glow ? d.glow([1.0, 0.86, 0.5], on) : PALETTE.yellow }, { width: 0.5 });
+    if (d.light) {
+      d.light([lx, 3.7, lz], LAMP_WARM, 11, 1.6 * on);
+      d.halo([lx, 3.86, lz], LAMP_WARM, 1, on);
+    }
+  }
+  if (d.part === "dynamic") return;
   const baseFill = tint(d.look.ink, 0.18, paper);
   // Stepped pedestal base
   d.tube([x, 0, z], 0.18, [x, 0.28, z], 0.15, { fill: baseFill }, { width: 0.75 });
@@ -115,16 +126,8 @@ export function drawSwanLamp(d, x, z, dirZ = 1) {
     neck.push([x, ny, nz]);
   }
   d.stroke(neck, { width: 0.8 });
-  // Bell-shaped lampshade + warm yellow bulb
-  const lx = x;
-  const lz = z + dirZ * 0.96;
+  // Bell-shaped lampshade (the bulb lives in the dynamic layer above)
   d.tube([lx, 4.18, lz], 0.06, [lx, 3.92, lz], 0.24, { fill: PALETTE.blue, caps: [true, false] }, { width: 0.75 });
-  const on = d.env ? d.env.lamps : 0;
-  d.ball([lx, 3.88, lz], 0.1, { fill: d.glow ? d.glow([1.0, 0.86, 0.5], on) : PALETTE.yellow }, { width: 0.5 });
-  if (d.light) {
-    d.light([lx, 3.7, lz], LAMP_WARM, 11, 1.6 * on);
-    d.halo([lx, 3.86, lz], LAMP_WARM, 1, on);
-  }
 }
 
 // 3. Accurate Slatted Wooden Bench with Cast-Iron Legs & Armrests
@@ -165,10 +168,20 @@ export function drawTownhouse(d, b, fz) {
   const upLit = env ? scheduleLevel(`house${b.x}:up`, env.hour, 19.4, 23.0, 1.6) * dark : 0;
   const downGlass = d.glow ? d.glow(WINDOW_WARM, downLit) : glassFill;
   const upGlass = d.glow ? d.glow(WINDOW_WARM, upLit) : glassFill;
-  if (d.light) {
-    d.light([b.x + b.w * 0.16, 1.4, fz - 0.9], WINDOW_WARM, 6, 0.9 * downLit);
-    d.light([b.x, 3.6, fz - 0.8], WINDOW_WARM, 6, 0.7 * upLit);
+  const shopX = b.x + b.w * 0.16;
+  if (d.part !== "static") {
+    // Window glass lives in the dynamic layer so it can light up at night.
+    if (d.light) {
+      d.light([shopX, 1.4, fz - 0.9], WINDOW_WARM, 6, 0.9 * downLit);
+      d.light([b.x, 3.6, fz - 0.8], WINDOW_WARM, 6, 0.7 * upLit);
+    }
+    d.quad([shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02], downLit > 0 ? downGlass : glassFill);
+    for (const wx of [-b.w * 0.24, b.w * 0.24]) {
+      const cx = b.x + wx;
+      d.quad([cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03], upLit > 0 ? upGlass : glassFill);
+    }
   }
+  if (d.part === "dynamic") return;
 
   // Main architectural body + crisp 0.28m stone foundation plinth (勒脚收口)
   const plinthFill = tint(PALETTE.tone, 0.72, paper);
@@ -211,8 +224,6 @@ export function drawTownhouse(d, b, fz) {
   d.ball([doorX + 0.34, 1.04, fz - 0.06], 0.045, { fill: PALETTE.yellow }, { width: 0.5 });
 
   // Ground-floor mullioned shopfront display window + wooden sill
-  const shopX = b.x + b.w * 0.16;
-  d.quad([shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02], d.glow && downLit > 0 ? downGlass : glassFill);
   d.outline([[shopX - 1.05, 0.7, fz - 0.02], [shopX + 1.05, 0.7, fz - 0.02], [shopX + 1.05, 2.02, fz - 0.02], [shopX - 1.05, 2.02, fz - 0.02]], { width: 0.72 });
   d.line([shopX, 0.7, fz - 0.03], [shopX, 2.02, fz - 0.03], { width: 0.55 });
   d.box({ at: [shopX, 0.62, fz - 0.08], size: [2.24, 0.1, 0.18], fill: paper }, { width: 0.6 });
@@ -244,7 +255,6 @@ export function drawTownhouse(d, b, fz) {
   // Upper windows with mullions, projecting sill & flanking coloured shutters
   for (const wx of [-b.w * 0.24, b.w * 0.24]) {
     const cx = b.x + wx;
-    d.quad([cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03], upLit > 0 ? upGlass : glassFill);
     d.outline([[cx - 0.54, 3.08, fz - 0.03], [cx + 0.54, 3.08, fz - 0.03], [cx + 0.54, 4.18, fz - 0.03], [cx - 0.54, 4.18, fz - 0.03]], { width: 0.68 });
     d.line([cx, 3.08, fz - 0.04], [cx, 4.18, fz - 0.04], { width: 0.45 });
     d.line([cx - 0.54, 3.63, fz - 0.04], [cx + 0.54, 3.63, fz - 0.04], { width: 0.45 });
@@ -424,5 +434,50 @@ export function drawPottedPlant(d, x, y, z, s = 1) {
     const midR = [x + lx * 0.5 * s + 0.06 * s, y + (0.36 + ly * 0.65) * s, z + lz * 0.5 * s - 0.04 * s];
     d.quad(base, midL, tip, midR, PALETTE.softGreen);
     d.outline([base, midL, tip, midR], { width: 0.55 });
+  }
+}
+
+// 9. Loose wooden crate driven by the physics simulation: an oriented box from a quaternion,
+// with plank lines on every face.
+export function drawCrate(d, pos, quat, size) {
+  let [qx, qy, qz, qw] = quat;
+  const n = Math.hypot(qx, qy, qz, qw) || 1;
+  qx /= n;
+  qy /= n;
+  qz /= n;
+  qw /= n;
+  const rot = (v) => {
+    // v' = q v q*
+    const [x, y, z] = v;
+    const ix = qw * x + qy * z - qz * y;
+    const iy = qw * y + qz * x - qx * z;
+    const iz = qw * z + qx * y - qy * x;
+    const iw = -qx * x - qy * y - qz * z;
+    return [
+      pos[0] + ix * qw + iw * -qx + iy * -qz - iz * -qy,
+      pos[1] + iy * qw + iw * -qy + iz * -qx - ix * -qz,
+      pos[2] + iz * qw + iw * -qz + ix * -qy - iy * -qx,
+    ];
+  };
+  const [hx, hy, hz] = size.map((v) => v / 2);
+  const c = (sx, sy, sz) => rot([sx * hx, sy * hy, sz * hz]);
+  const wood = tint(PALETTE.terracotta, 0.55, d.look.paper);
+  const faces = [
+    [c(-1, -1, 1), c(1, -1, 1), c(1, 1, 1), c(-1, 1, 1)],
+    [c(1, -1, -1), c(-1, -1, -1), c(-1, 1, -1), c(1, 1, -1)],
+    [c(1, -1, 1), c(1, -1, -1), c(1, 1, -1), c(1, 1, 1)],
+    [c(-1, -1, -1), c(-1, -1, 1), c(-1, 1, 1), c(-1, 1, -1)],
+    [c(-1, 1, 1), c(1, 1, 1), c(1, 1, -1), c(-1, 1, -1)],
+    [c(-1, -1, -1), c(1, -1, -1), c(1, -1, 1), c(-1, -1, 1)],
+  ];
+  for (const f of faces) {
+    d.quad(f[0], f[1], f[2], f[3], wood);
+    d.outline(f, { width: 0.7 });
+    // Two plank seams across each face
+    for (const k of [1 / 3, 2 / 3]) {
+      const a = f[0].map((v, i) => v + (f[3][i] - v) * k);
+      const b = f[1].map((v, i) => v + (f[2][i] - v) * k);
+      d.line(a, b, { width: 0.4, alpha: 0.7 });
+    }
   }
 }

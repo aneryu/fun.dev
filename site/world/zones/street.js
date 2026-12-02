@@ -66,7 +66,7 @@ export const streetZone = {
     ];
     const bus = busPositionAt(t);
     if (bus.visible && Math.abs(bus.x) < 33) {
-      cols.push({ x0: bus.x - 4.1, x1: bus.x + 4.1, z0: BUS_Z - 1.25, z1: BUS_Z + 1.25, yMax: 2.95 });
+      cols.push({ id: "bus", x0: bus.x - 4.1, x1: bus.x + 4.1, z0: BUS_Z - 1.25, z1: BUS_Z + 1.25, yMax: 2.95 });
     }
     void state;
     return cols;
@@ -114,62 +114,68 @@ export const streetZone = {
     const look = d.look;
     const paper = look.paper;
     const roadFill = surface(look, "road", look.tone);
+    const S = d.part !== "dynamic"; // static layer (cached per chunk)
+    const D = d.part !== "static"; // dynamic layer (rebuilt every frame)
 
-    // Roadway + 3D raised stone sidewalk curbs (南北实体路缘石收口)
-    d.quad([-34, 0.004, ROAD_Z0], [34, 0.004, ROAD_Z0], [34, 0.004, ROAD_Z1], [-34, 0.004, ROAD_Z1], roadFill);
-    const curbFill = tint(PALETTE.tone, 0.55, paper);
-    d.box({ at: [0, 0, ROAD_Z0 - 0.1], size: [68, 0.1, 0.2], fill: curbFill }, { width: 0.75 });
-    d.box({ at: [0, 0, ROAD_Z1 + 0.1], size: [68, 0.1, 0.2], fill: curbFill }, { width: 0.75 });
-    for (let x = -32; x <= 32; x += 2.0) {
-      d.line([x, 0.105, ROAD_Z0 - 0.2], [x, 0.105, ROAD_Z0], { width: 0.45, alpha: 0.5 });
-      d.line([x, 0.105, ROAD_Z1], [x, 0.105, ROAD_Z1 + 0.2], { width: 0.45, alpha: 0.5 });
+    if (S) {
+      // Roadway + 3D raised stone sidewalk curbs (南北实体路缘石收口)
+      d.quad([-34, 0.004, ROAD_Z0], [34, 0.004, ROAD_Z0], [34, 0.004, ROAD_Z1], [-34, 0.004, ROAD_Z1], roadFill);
+      const curbFill = tint(PALETTE.tone, 0.55, paper);
+      d.box({ at: [0, 0, ROAD_Z0 - 0.1], size: [68, 0.1, 0.2], fill: curbFill }, { width: 0.75 });
+      d.box({ at: [0, 0, ROAD_Z1 + 0.1], size: [68, 0.1, 0.2], fill: curbFill }, { width: 0.75 });
+      for (let x = -32; x <= 32; x += 2.0) {
+        d.line([x, 0.105, ROAD_Z0 - 0.2], [x, 0.105, ROAD_Z0], { width: 0.45, alpha: 0.5 });
+        d.line([x, 0.105, ROAD_Z1], [x, 0.105, ROAD_Z1 + 0.2], { width: 0.45, alpha: 0.5 });
+      }
+
+      // Dashed lane divider
+      for (let x = -30; x <= 30; x += 4.2) {
+        d.line([x, 0.012, 6.4], [x + 2.0, 0.012, 6.4], { width: 0.7, alpha: 0.55 });
+      }
+
+      // Zebra crosswalk connecting Home/Plaza to South Street
+      for (let z = ROAD_Z0 + 0.6; z <= ROAD_Z1 - 0.6; z += 1.0) {
+        d.quad([-1.2, 0.01, z - 0.28], [1.6, 0.01, z - 0.28], [1.6, 0.01, z + 0.28], [-1.2, 0.01, z + 0.28], paper);
+        d.outline([[-1.2, 0.012, z - 0.28], [1.6, 0.012, z - 0.28], [1.6, 0.012, z + 0.28], [-1.2, 0.012, z + 0.28]], { width: 0.55 });
+      }
+
+      // Bus Stop Shelter with proper fascia roof trim, glass mullions & square column base plates
+      const glassFill = surface(look, "glass", tint(PALETTE.blue, 0.35, paper));
+      const frameFill = tint(PALETTE.tone, 0.6, paper);
+      // Back glass panel in crisp frame + vertical mullion divider
+      d.quad([3.25, 0.26, 0.2], [7.75, 0.26, 0.2], [7.75, 2.32, 0.2], [3.25, 2.32, 0.2], glassFill);
+      d.outline([[3.25, 0.26, 0.2], [7.75, 0.26, 0.2], [7.75, 2.32, 0.2], [3.25, 2.32, 0.2]], { width: 0.8 });
+      d.line([5.5, 0.26, 0.2], [5.5, 2.32, 0.2], { width: 0.7 });
+      d.line([4.1, 1.45, 0.22], [4.75, 2.1, 0.22], { width: 0.4, color: paper, alpha: 0.85 });
+      d.line([4.45, 1.4, 0.22], [4.85, 1.8, 0.22], { width: 0.35, color: paper, alpha: 0.75 });
+      // Bottom kick-rail & stepped canopy roof with fascia trim
+      d.box({ at: [5.5, 0.14, 0.2], size: [4.6, 0.12, 0.08], fill: frameFill }, { width: 0.65 });
+      d.box({ at: [5.5, 2.32, 0.88], size: [4.95, 0.16, 1.72], fill: surface(look, "table", tint(PALETTE.yellow, 0.34, paper)) }, { width: 0.88 });
+      d.box({ at: [5.5, 2.48, 0.88], size: [5.08, 0.06, 1.84], fill: paper }, { width: 0.7 });
+      // Posts with solid square column base plates (柱脚底座)
+      for (const [px, pz] of [[3.2, 0.2], [7.8, 0.2], [3.2, 1.55], [7.8, 1.55]]) {
+        d.box({ at: [px, 0, pz], size: [0.22, 0.09, 0.22], fill: frameFill }, { width: 0.65 });
+        d.tube([px, 0.09, pz], 0.045, [px, 2.32, pz], 0.045, { fill: paper }, { width: 0.75 });
+      }
+      // Slatted wooden bench inside bus stop shelter
+      drawSlattedBench(d, 5.3, 0, 0.8, 0, 2.6);
+
+      // Accurate Bus Stop Sign & Street Postbox
+      drawBusSign(d, 8.4, 1.6);
+      drawPostbox(d, -2.1, 1.55);
     }
-
-    // Dashed lane divider
-    for (let x = -30; x <= 30; x += 4.2) {
-      d.line([x, 0.012, 6.4], [x + 2.0, 0.012, 6.4], { width: 0.7, alpha: 0.55 });
-    }
-
-    // Zebra crosswalk connecting Home/Plaza to South Street
-    for (let z = ROAD_Z0 + 0.6; z <= ROAD_Z1 - 0.6; z += 1.0) {
-      d.quad([-1.2, 0.01, z - 0.28], [1.6, 0.01, z - 0.28], [1.6, 0.01, z + 0.28], [-1.2, 0.01, z + 0.28], paper);
-      d.outline([[-1.2, 0.012, z - 0.28], [1.6, 0.012, z - 0.28], [1.6, 0.012, z + 0.28], [-1.2, 0.012, z + 0.28]], { width: 0.55 });
-    }
-
-    // Bus Stop Shelter with proper fascia roof trim, glass mullions & square column base plates
-    const glassFill = surface(look, "glass", tint(PALETTE.blue, 0.35, paper));
-    const frameFill = tint(PALETTE.tone, 0.6, paper);
-    // Back glass panel in crisp frame + vertical mullion divider
-    d.quad([3.25, 0.26, 0.2], [7.75, 0.26, 0.2], [7.75, 2.32, 0.2], [3.25, 2.32, 0.2], glassFill);
-    d.outline([[3.25, 0.26, 0.2], [7.75, 0.26, 0.2], [7.75, 2.32, 0.2], [3.25, 2.32, 0.2]], { width: 0.8 });
-    d.line([5.5, 0.26, 0.2], [5.5, 2.32, 0.2], { width: 0.7 });
-    d.line([4.1, 1.45, 0.22], [4.75, 2.1, 0.22], { width: 0.4, color: paper, alpha: 0.85 });
-    d.line([4.45, 1.4, 0.22], [4.85, 1.8, 0.22], { width: 0.35, color: paper, alpha: 0.75 });
-    // Bottom kick-rail & stepped canopy roof with fascia trim
-    d.box({ at: [5.5, 0.14, 0.2], size: [4.6, 0.12, 0.08], fill: frameFill }, { width: 0.65 });
-    d.box({ at: [5.5, 2.32, 0.88], size: [4.95, 0.16, 1.72], fill: surface(look, "table", tint(PALETTE.yellow, 0.34, paper)) }, { width: 0.88 });
-    d.box({ at: [5.5, 2.48, 0.88], size: [5.08, 0.06, 1.84], fill: paper }, { width: 0.7 });
-    // Posts with solid square column base plates (柱脚底座)
-    for (const [px, pz] of [[3.2, 0.2], [7.8, 0.2], [3.2, 1.55], [7.8, 1.55]]) {
-      d.box({ at: [px, 0, pz], size: [0.22, 0.09, 0.22], fill: frameFill }, { width: 0.65 });
-      d.tube([px, 0.09, pz], 0.045, [px, 2.32, pz], 0.045, { fill: paper }, { width: 0.75 });
-    }
-    // Slatted wooden bench inside bus stop shelter
-    drawSlattedBench(d, 5.3, 0, 0.8, 0, 2.6);
-
-    // Accurate Bus Stop Sign & Street Postbox
-    drawBusSign(d, 8.4, 1.6);
-    drawPostbox(d, -2.1, 1.55);
 
     // Graceful Swan-Neck Streetlamps along north sidewalk
     for (const lx of [-18, -8, 12, 22]) {
       drawSwanLamp(d, lx, 2.05, 1);
     }
 
-    // Live Route 7 Yellow Bus (cylindrical wheels, mirrors, folding door, roof AC)
-    const bus = busPositionAt(t);
-    if (bus.visible && Math.abs(bus.x) < 34) {
-      drawYellowBus(d, bus.x, BUS_Z);
+    if (D) {
+      // Live Route 7 Yellow Bus (cylindrical wheels, mirrors, folding door, roof AC)
+      const bus = busPositionAt(t);
+      if (bus.visible && Math.abs(bus.x) < 34) {
+        drawYellowBus(d, bus.x, BUS_Z);
+      }
     }
 
     // South Row-Houses across the street (clean warm-paper walls + accurate coloured roofs/shutters/awnings)

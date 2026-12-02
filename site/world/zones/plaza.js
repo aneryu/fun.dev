@@ -84,72 +84,87 @@ export const plazaZone = {
     const look = d.look;
     const paper = look.paper;
     const plazaFill = surface(look, "plaza", tint(look.tone, 0.55, paper));
+    const S = d.part !== "dynamic"; // static layer (cached per chunk)
+    const D = d.part !== "static"; // dynamic layer (rebuilt every frame)
 
-    // Plaza ground slab + raised stone perimeter edging (广场收边石) & crisp grid
-    d.quad([2.0, 0.004, -15.5], [21.0, 0.004, -15.5], [21.0, 0.004, -1.8], [2.0, 0.004, -1.8], plazaFill);
-    const edgeFill = tint(PALETTE.tone, 0.65, paper);
-    d.box({ at: [11.5, 0, -15.5], size: [19.2, 0.06, 0.18], fill: edgeFill }, { width: 0.65 });
-    d.box({ at: [11.5, 0, -1.8], size: [19.2, 0.06, 0.18], fill: edgeFill }, { width: 0.65 });
-    d.box({ at: [2.0, 0, -8.65], size: [0.18, 0.06, 13.7], fill: edgeFill }, { width: 0.65 });
-    d.box({ at: [21.0, 0, -8.65], size: [0.18, 0.06, 13.7], fill: edgeFill }, { width: 0.65 });
-    for (let x = 5.8; x < 20; x += 3.8) d.line([x, 0.008, -15.4], [x, 0.008, -1.9], { width: 0.4, alpha: 0.3 });
-    for (let z = -12.0; z < -2.0; z += 3.4) d.line([2.1, 0.008, z], [20.9, 0.008, z], { width: 0.4, alpha: 0.3 });
+    if (S) {
+      // Plaza ground slab + raised stone perimeter edging (广场收边石) & crisp grid
+      d.quad([2.0, 0.004, -15.5], [21.0, 0.004, -15.5], [21.0, 0.004, -1.8], [2.0, 0.004, -1.8], plazaFill);
+      const edgeFill = tint(PALETTE.tone, 0.65, paper);
+      d.box({ at: [11.5, 0, -15.5], size: [19.2, 0.06, 0.18], fill: edgeFill }, { width: 0.65 });
+      d.box({ at: [11.5, 0, -1.8], size: [19.2, 0.06, 0.18], fill: edgeFill }, { width: 0.65 });
+      d.box({ at: [2.0, 0, -8.65], size: [0.18, 0.06, 13.7], fill: edgeFill }, { width: 0.65 });
+      d.box({ at: [21.0, 0, -8.65], size: [0.18, 0.06, 13.7], fill: edgeFill }, { width: 0.65 });
+      for (let x = 5.8; x < 20; x += 3.8) d.line([x, 0.008, -15.4], [x, 0.008, -1.9], { width: 0.4, alpha: 0.3 });
+      for (let z = -12.0; z < -2.0; z += 3.4) d.line([2.1, 0.008, z], [20.9, 0.008, z], { width: 0.4, alpha: 0.3 });
+    }
 
     // Centerpiece Kinetic Bauhaus Wind Sculpture at (11.5, 0, -8.5)
     const sx = 11.5;
     const sz = -8.5;
-    if (state.sculptureBoost > 0.01) state.sculptureBoost *= 0.96;
-    state.sculptureAngle = (state.sculptureAngle ?? 0) + 0.012 + (state.sculptureBoost || 0) * 0.03;
-    const ang = state.sculptureAngle;
-
-    // Stepped architectural plinth for the Kinetic Wind Sculpture
-    d.box({ at: [sx, 0, sz], size: [2.4, 0.24, 2.4], fill: paper }, { width: 0.85 });
-    d.box({ at: [sx, 0.24, sz], size: [1.65, 0.42, 1.65], fill: tint(PALETTE.yellow, 0.2, paper) }, { width: 0.85 });
-    d.groundHatch([sx + 0.4, 0, sz + 0.4], 1.5, 1.2, 0.2);
-    d.line([sx, 0.66, sz], [sx, 4.6, sz], { width: 1.15 });
-    // Three rotating geometric vanes at different heights
-    const vanes = [
-      { y: 2.3, r: 1.35, a: ang, fill: surface(look, "sun", PALETTE.yellow), h: 0.55 },
-      { y: 3.15, r: 1.05, a: -ang * 1.4 + 1.1, fill: surface(look, "seat", PALETTE.orange), h: 0.45 },
-      { y: 3.9, r: 0.85, a: ang * 1.9 + 2.2, fill: surface(look, "window", PALETTE.blue), h: 0.42 },
-    ];
-    for (const v of vanes) {
-      const ca = Math.cos(v.a);
-      const sa = Math.sin(v.a);
-      const p0 = [sx - ca * 0.25, v.y, sz - sa * 0.25];
-      const p1 = [sx + ca * v.r, v.y, sz + sa * v.r];
-      const p2 = [sx + ca * v.r, v.y + v.h, sz + sa * v.r];
-      const p3 = [sx - ca * 0.25, v.y + v.h, sz - sa * 0.25];
-      d.quad(p0, p1, p2, p3, v.fill);
-      d.outline([p0, p1, p2, p3], { width: 0.8 });
+    let ang = 0;
+    if (D) {
+      if (state.sculptureBoost > 0.01) state.sculptureBoost *= 0.96;
+      state.sculptureAngle = (state.sculptureAngle ?? 0) + 0.012 + (state.sculptureBoost || 0) * 0.03;
+      ang = state.sculptureAngle;
     }
-    d.ball([sx, 4.68, sz], 0.14, { fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
 
-    // Community Noticeboard at (4.5, 0, -4.0)
-    const boardFill = surface(look, "board", tint(PALETTE.yellow, 0.28, paper));
-    d.line([3.55, 0, -4.0], [3.55, 2.25, -4.0], { width: 0.95 });
-    d.line([5.45, 0, -4.0], [5.45, 2.25, -4.0], { width: 0.95 });
-    d.box({ at: [4.5, 0.95, -4.0], size: [2.05, 1.25, 0.12], fill: boardFill }, { width: 0.9 });
-    // Pinned coloured notes on the board
-    d.quad([3.75, 1.55, -3.93], [4.35, 1.55, -3.93], [4.35, 2.02, -3.93], [3.75, 2.02, -3.93], paper);
-    d.outline([[3.75, 1.55, -3.93], [4.35, 1.55, -3.93], [4.35, 2.02, -3.93], [3.75, 2.02, -3.93]], { width: 0.55 });
-    d.quad([4.6, 1.25, -3.93], [5.25, 1.25, -3.93], [5.25, 1.85, -3.93], [4.6, 1.85, -3.93], surface(look, "seat", PALETTE.orange));
-    d.outline([[4.6, 1.25, -3.93], [5.25, 1.25, -3.93], [5.25, 1.85, -3.93], [4.6, 1.85, -3.93]], { width: 0.55 });
+    if (S) {
+      // Stepped architectural plinth for the Kinetic Wind Sculpture
+      d.box({ at: [sx, 0, sz], size: [2.4, 0.24, 2.4], fill: paper }, { width: 0.85 });
+      d.box({ at: [sx, 0.24, sz], size: [1.65, 0.42, 1.65], fill: tint(PALETTE.yellow, 0.2, paper) }, { width: 0.85 });
+      d.groundHatch([sx + 0.4, 0, sz + 0.4], 1.5, 1.2, 0.2);
+      d.line([sx, 0.66, sz], [sx, 4.6, sz], { width: 1.15 });
+    }
+    if (D) {
+      // Three rotating geometric vanes at different heights
+      const vanes = [
+        { y: 2.3, r: 1.35, a: ang, fill: surface(look, "sun", PALETTE.yellow), h: 0.55 },
+        { y: 3.15, r: 1.05, a: -ang * 1.4 + 1.1, fill: surface(look, "seat", PALETTE.orange), h: 0.45 },
+        { y: 3.9, r: 0.85, a: ang * 1.9 + 2.2, fill: surface(look, "window", PALETTE.blue), h: 0.42 },
+      ];
+      for (const v of vanes) {
+        const ca = Math.cos(v.a);
+        const sa = Math.sin(v.a);
+        const p0 = [sx - ca * 0.25, v.y, sz - sa * 0.25];
+        const p1 = [sx + ca * v.r, v.y, sz + sa * v.r];
+        const p2 = [sx + ca * v.r, v.y + v.h, sz + sa * v.r];
+        const p3 = [sx - ca * 0.25, v.y + v.h, sz - sa * 0.25];
+        d.quad(p0, p1, p2, p3, v.fill);
+        d.outline([p0, p1, p2, p3], { width: 0.8 });
+      }
+      d.ball([sx, 4.68, sz], 0.14, { fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
+    }
 
-    // Directional Signpost at (2.4, 0, -2.5)
-    d.line([2.4, 0, -2.5], [2.4, 2.35, -2.5], { width: 0.9 });
-    d.box({ at: [2.8, 2.0, -2.5], size: [0.95, 0.24, 0.06], fill: surface(look, "sign", PALETTE.blue) }, { width: 0.7 });
-    d.box({ at: [2.0, 1.68, -2.5], size: [0.95, 0.24, 0.06], fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
+    if (S) {
+      // Community Noticeboard at (4.5, 0, -4.0)
+      const boardFill = surface(look, "board", tint(PALETTE.yellow, 0.28, paper));
+      d.line([3.55, 0, -4.0], [3.55, 2.25, -4.0], { width: 0.95 });
+      d.line([5.45, 0, -4.0], [5.45, 2.25, -4.0], { width: 0.95 });
+      d.box({ at: [4.5, 0.95, -4.0], size: [2.05, 1.25, 0.12], fill: boardFill }, { width: 0.9 });
+      // Pinned coloured notes on the board
+      d.quad([3.75, 1.55, -3.93], [4.35, 1.55, -3.93], [4.35, 2.02, -3.93], [3.75, 2.02, -3.93], paper);
+      d.outline([[3.75, 1.55, -3.93], [4.35, 1.55, -3.93], [4.35, 2.02, -3.93], [3.75, 2.02, -3.93]], { width: 0.55 });
+      d.quad([4.6, 1.25, -3.93], [5.25, 1.25, -3.93], [5.25, 1.85, -3.93], [4.6, 1.85, -3.93], surface(look, "seat", PALETTE.orange));
+      d.outline([[4.6, 1.25, -3.93], [5.25, 1.25, -3.93], [5.25, 1.85, -3.93], [4.6, 1.85, -3.93]], { width: 0.55 });
 
-    // Sidewalk Bistro Cafe Sets with Ribbed Parasols & Strung Pennant Flags
-    drawSwanLamp(d, 3.2, -14.4, 1);
-    drawSwanLamp(d, 20.4, -11.0, -1);
-    drawCafeSet(d, 16.6, -5.0, PALETTE.yellow);
-    drawCafeSet(d, 16.6, -11.0, PALETTE.orange);
+      // Directional Signpost at (2.4, 0, -2.5)
+      d.line([2.4, 0, -2.5], [2.4, 2.35, -2.5], { width: 0.9 });
+      d.box({ at: [2.8, 2.0, -2.5], size: [0.95, 0.24, 0.06], fill: surface(look, "sign", PALETTE.blue) }, { width: 0.7 });
+      d.box({ at: [2.0, 1.68, -2.5], size: [0.95, 0.24, 0.06], fill: surface(look, "sun", PALETTE.yellow) }, { width: 0.7 });
+
+      // Sidewalk Bistro Cafe Sets with Ribbed Parasols & Strung Pennant Flags
+      drawSwanLamp(d, 3.2, -14.4, 1);
+      drawSwanLamp(d, 20.4, -11.0, -1);
+      drawCafeSet(d, 16.6, -5.0, PALETTE.yellow);
+      drawCafeSet(d, 16.6, -11.0, PALETTE.orange);
+    }
 
     // Festive catenary pennant string above the cafe corner
-    d.line([14.4, 0, -2.6], [14.4, 3.6, -2.6], { width: 0.85 });
-    d.line([19.8, 0, -13.8], [19.8, 3.6, -13.8], { width: 0.85 });
+    if (S) {
+      d.line([14.4, 0, -2.6], [14.4, 3.6, -2.6], { width: 0.85 });
+      d.line([19.8, 0, -13.8], [19.8, 3.6, -13.8], { width: 0.85 });
+    }
     const flagColors = [PALETTE.yellow, PALETTE.orange, PALETTE.blue];
     const stringPts = [];
     for (let i = 0; i <= 10; i++) {
@@ -159,34 +174,40 @@ export const plazaZone = {
       const sag = Math.sin(u * Math.PI) * 0.55;
       stringPts.push([x, 3.5 - sag, z]);
     }
-    d.stroke(stringPts, { width: 0.55, alpha: 0.8 });
-    for (let i = 1; i < 10; i++) {
-      const a = stringPts[i - 1];
-      const b = stringPts[i];
-      const mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 - 0.36, (a[2] + b[2]) * 0.5];
-      d.tri(a, b, mid, flagColors[i % flagColors.length]);
-      d.outline([a, b, mid], { width: 0.5 });
+    if (S) {
+      d.stroke(stringPts, { width: 0.55, alpha: 0.8 });
+      for (let i = 1; i < 10; i++) {
+        const a = stringPts[i - 1];
+        const b = stringPts[i];
+        const mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 - 0.36, (a[2] + b[2]) * 0.5];
+        d.tri(a, b, mid, flagColors[i % flagColors.length]);
+        d.outline([a, b, mid], { width: 0.5 });
+      }
     }
-    // Café string lights: Milo switches them on with the street lamps and off when he closes
-    // (19:00 baseline; the simulation will drive this later).
-    const env = d.env;
-    const cafeOn = env ? env.lamps * (env.hour < (state?.cafeClose ?? 19) ? 1 : 0) : 0;
-    const bulbColor = [1.0, 0.8, 0.45];
-    for (let i = 1; i < 10; i++) {
-      const p = stringPts[i];
-      d.ball([p[0], p[1] - 0.06, p[2]], 0.05, { fill: d.glow ? d.glow(bulbColor, cafeOn) : PALETTE.yellow }, { width: 0.35 });
-      if (d.halo) d.halo([p[0], p[1] - 0.06, p[2]], bulbColor, 0.35, cafeOn);
-    }
-    if (d.light) {
-      d.light([15.8, 2.6, -5.2], bulbColor, 7, 0.9 * cafeOn);
-      d.light([18.3, 2.6, -10.6], bulbColor, 7, 0.9 * cafeOn);
+    if (D) {
+      // Café string lights: Milo switches them on with the street lamps and off when he closes
+      // (19:00 baseline; the simulation will drive this later).
+      const env = d.env;
+      const cafeOn = env ? env.lamps * (env.hour < (state?.cafeClose ?? 19) ? 1 : 0) : 0;
+      const bulbColor = [1.0, 0.8, 0.45];
+      for (let i = 1; i < 10; i++) {
+        const p = stringPts[i];
+        d.ball([p[0], p[1] - 0.06, p[2]], 0.05, { fill: d.glow ? d.glow(bulbColor, cafeOn) : PALETTE.yellow }, { width: 0.35 });
+        if (d.halo) d.halo([p[0], p[1] - 0.06, p[2]], bulbColor, 0.35, cafeOn);
+      }
+      if (d.light) {
+        d.light([15.8, 2.6, -5.2], bulbColor, 7, 0.9 * cafeOn);
+        d.light([18.3, 2.6, -10.6], bulbColor, 7, 0.9 * cafeOn);
+      }
     }
 
-    // Perimeter planter boxes with rounded shrubs
-    for (const [px, pz] of [[19.5, -2.5], [19.5, -8.0], [10.0, -14.8]]) {
-      d.box({ at: [px, 0, pz], size: [1.3, 0.52, 0.85], fill: tint(PALETTE.terracotta, 0.55, paper) }, { width: 0.75 });
-      d.ball([px - 0.25, 0.75, pz], 0.36, { fill: PALETTE.softGreen }, { width: 0.65 });
-      d.ball([px + 0.25, 0.82, pz], 0.4, { fill: tint(PALETTE.yellow, 0.3, PALETTE.softGreen) }, { width: 0.65 });
+    if (S) {
+      // Perimeter planter boxes with rounded shrubs
+      for (const [px, pz] of [[19.5, -2.5], [19.5, -8.0], [10.0, -14.8]]) {
+        d.box({ at: [px, 0, pz], size: [1.3, 0.52, 0.85], fill: tint(PALETTE.terracotta, 0.55, paper) }, { width: 0.75 });
+        d.ball([px - 0.25, 0.75, pz], 0.36, { fill: PALETTE.softGreen }, { width: 0.65 });
+        d.ball([px + 0.25, 0.82, pz], 0.4, { fill: tint(PALETTE.yellow, 0.3, PALETTE.softGreen) }, { width: 0.65 });
+      }
     }
     void t;
   },

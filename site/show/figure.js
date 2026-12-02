@@ -254,7 +254,9 @@ function drawHead(d, fig, joints, hair, o) {
   let right = cross(view, UP);
   right = Math.hypot(right[0], right[1], right[2]) < 1e-4 ? [1, 0, 0] : normalize(right);
   const up = cross(right, view);
-  const N = 48;
+  // d.figureDetail (0..1, default 1) lets far-away figures use fewer segments.
+  const detail = d.figureDetail ?? 1;
+  const N = Math.max(12, Math.round(48 * detail));
   const rim = (i) => add(scale(right, Math.cos((i / N) * Math.PI * 2)), scale(up, Math.sin((i / N) * Math.PI * 2)));
   const disc = [];
   for (let i = 0; i < N; i++) disc.push(addScaled(c, rim(i), r));
@@ -266,8 +268,8 @@ function drawHead(d, fig, joints, hair, o) {
   }
 
   const shell = hairShell(head, hair);
-  const lat = 6;
-  const lon = 32;
+  const lat = Math.max(2, Math.round(6 * detail));
+  const lon = Math.max(10, Math.round(32 * detail));
   for (let j = 0; j < lon; j++) {
     const p0 = (j / lon) * Math.PI * 2 - Math.PI;
     const p1 = ((j + 1) / lon) * Math.PI * 2 - Math.PI;
@@ -345,8 +347,9 @@ function drawTorso(d, fig, joints, body, o) {
     const [w, dpt] = section(t);
     return add(mix(base, top, t), add(scale(right, Math.cos(a) * w), scale(front, Math.sin(a) * dpt)));
   };
-  const rings = 12;
-  const around = 18;
+  const detail = d.figureDetail ?? 1;
+  const rings = Math.max(5, Math.round(12 * detail));
+  const around = Math.max(8, Math.round(18 * detail));
   // With a bottom, the first rings cover it exactly, so the colours meet at the waist.
   const below = body.bottom ? 3 : 0;
   const waistShare = body.bottom ? (hemLength + (body.bottom.rise || 0)) / length : 0;
@@ -400,7 +403,7 @@ function loftLimb(d, path, r0, r1, color, o, { capStart = false, capEnd = true, 
   const pen = { ...o, width: o.width * 0.85 };
   const n = path.length;
   if (n < 2) return;
-  const sides = 14;
+  const sides = Math.max(6, Math.round(14 * (d.figureDetail ?? 1)));
   const view = normalize(sub(path[Math.floor(n / 2)], d.camera.eye));
 
   // Build consistent tangent + side frame at every path station

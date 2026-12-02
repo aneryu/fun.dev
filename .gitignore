@@ -8,3 +8,4 @@
 test-results/
 renders/
 picks/
+node_modules/

@@ -7,9 +7,14 @@
     "show:render": "node scripts/show-render.mjs",
     "check": "node scripts/check.mjs",
     "test": "node scripts/check.mjs && node --test",
-    "verify": "node scripts/check.mjs && node --test && node scripts/verify.mjs && node scripts/world-touch.mjs"
+    "verify": "node scripts/check.mjs && node --test && node scripts/verify.mjs && node scripts/world-touch.mjs",
+    "vendor:jolt": "node scripts/vendor-jolt.mjs",
+    "bench:world": "node scripts/world-bench.mjs"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "jolt-physics": "1.1.2"
   }
 }

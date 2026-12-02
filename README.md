@@ -1,6 +1,6 @@
 # fun.dev — Paper Town
 
-A minimalist 3D open world built with ink lines, flat colour blocks, and living stick-figure citizens on `fun.dev`, powered by the custom zero-dependency renderer in `site/show/` (**zero build step**, **zero npm runtime dependencies**).
+A minimalist 3D open world built with ink lines, flat colour blocks, and living stick-figure citizens on `fun.dev`, powered by the custom renderer in `site/show/` (**zero build step**). The only third-party code is Jolt Physics for `/world`, vendored as static files (see below).
 
 ## Architecture
 
@@ -8,6 +8,9 @@ A minimalist 3D open world built with ink lines, flat colour blocks, and living 
 - **Playable Open World (`/world`, `site/world.html` + `site/world/app.js`)**: Fullscreen first-person 3D open world using WebGPU (`site/world/gfx-webgpu.js`) with automatic WebGL2 fallback (`site/world/gfx-webgl2.js`) for universal desktop & mobile browser support.
 - **Parametric Character Lab & Citizen Roster (`/characters`, `site/characters.html` + `site/world/characters-app.js`)**: Dedicated 360° character studio powered by `site/show/character.js`, supporting 14 everyday & whimsical role templates, deterministic seeds, full part/color/vibe customization, live stand/walk/sit/wave preview, `?char=...` sharing, and sending up to 5 custom citizens into `/world`.
 - **360° 3D Asset Inspector (`/assets`, `site/assets.html` + `site/world/assets-app.js`)**: Single-viewport interactive turntable showcasing 12 reusable 3D architectural props, vehicles, and street/indoor items (`site/world/props.js`) with category filtering, orbit/zoom, and live triangle/stroke metrics.
+- **Town simulation (`site/world/sim/`)**: a deterministic fixed-step simulation (60 Hz physics, 10 Hz decisions) running in a Web Worker (`sim/worker.js`, page side `site/world/sim-client.js`): the town clock, Jolt Physics (player character, scenery colliders, scripted movers, loose props) and fast-forward from 06:00 to the visitor's entry hour. No `Math.random` or wall-clock time inside `sim/`; `tests/world-sim.test.mjs` checks that a day replays tick for tick.
+- **Static geometry cache (`site/world/static-layer.js`)**: zones draw their unchanging scenery once (`d.part === "static"`), split into 25 m chunks and uploaded once; only the dynamic layer (people, vehicles, lights, props) is rebuilt per frame. `npm run bench:world` reports the CPU cost per frame.
+- **Time-of-day lighting (`site/world/clock.js`, `site/world/lighting.js`)**: sun/moon, sky, shadows (WebGPU), point lights and emissive windows/bulbs; design notes in `docs/town-life-design.md`.
 - **Core Engine (`site/world/engine.js`)**: First-person movement (`WASD` / Arrows / touch joystick), mouse Pointer Lock + drag look, circle-vs-AABB collision, walkable ramps/terraces, sitting mode, and gaze-based interaction focus.
 - **Modular Zone Registry (`site/world/zones/`)**:
   - `home.js` — Your sunlit room with openable door, desk note, and chair.
@@ -30,7 +33,28 @@ npm test
 
 # Full verification including headless Chrome desktop & mobile rendering checks
 npm run verify
+
+# /world CPU frame-build benchmark, lighting contact sheets, touch-control checks
+npm run bench:world
+node scripts/world-times.mjs 6.3 12.5 19.6 21 --views=street,plaza
+node scripts/world-touch.mjs
 ```
+
+### Jolt Physics (why there is a dependency)
+
+`/world` uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) (MIT) for rigid bodies, the
+player character, vehicles and ragdolls. It is a devDependency pinned in `package.json`; the
+single-threaded WebAssembly build is copied into `site/vendor/jolt/` and committed, so Cloudflare
+Pages still deploys `site/` with no build step. To update it:
+
+```sh
+npm install            # or: npm install --save-exact jolt-physics@<version>
+npm run vendor:jolt    # copies dist/jolt-physics.wasm.{js,wasm} + LICENSE into site/vendor/jolt/
+```
+
+Because the page compiles WebAssembly and (in production) starts its worker from a same-origin
+`blob:` shim that imports the real worker from `static.fun.dev`, `site/_headers` allows
+`'wasm-unsafe-eval'` in `script-src` and `blob:` in `worker-src`.
 
 ## Deployment
 
