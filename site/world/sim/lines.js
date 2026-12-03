@@ -99,6 +99,7 @@ export const LINES = {
   noiseComplaint: L("「大半夜的，安静点！」", "\"It's the middle of the night — keep it down!\"", { emote: "💢" }),
   patrolComing: L("（远处一声哨响）「哔——！谁在捣乱？」", "(a whistle in the distance) \"Phweeet! Who's making trouble?\"", { emote: "!" }),
   patrolStop: L("「站住！」", "\"Stop right there!\"", { emote: "!" }),
+  patrolGotYou: L("「抓住你了！」（老顾一把拽住你的胳膊）", "\"Got you!\" (Gu grabs your arm)", { emote: "!" }),
   patrolCaught: L("「抓到了。回家待着去，今天别出来了。」", "\"Got you. Home you go — and stay in for today.\"", { emote: "!" }),
   patrolGivesUp: L("「……跑哪去了。算了。」", "\"…Where'd they go. Never mind.\"", { emote: "?" }),
   miloWontServe: L("「今天不卖给你。」", "\"Not serving you today.\"", { emote: "💢" }),

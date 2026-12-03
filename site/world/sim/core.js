@@ -7,7 +7,7 @@
 
 import { collectWorldGeometry } from "../zones/index.js";
 import { advanceSculpture } from "../zones/plaza.js";
-import { buildNav } from "./nav.js";
+import { buildNav, isBlocked } from "./nav.js";
 import { POND, pondTriangles } from "./water.js";
 import { createLife } from "./life/index.js";
 import { DAY_END, DAY_START, SECONDS_PER_HOUR, wrapHour } from "../clock.js";
@@ -107,7 +107,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     }
     // Your own balance: a knock adds a slide you can't walk against; knocked down = no control.
     const pb = sim.life.player.body;
-    if (pb.state === "down" || pb.state === "getUp") {
+    if (pb.state === "down" || pb.state === "getUp" || sim.life.player.held) {
       vx = 0;
       vz = 0;
     }
@@ -119,10 +119,43 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     if (!sim.life.player.bike) physics.movePlayer(vx, vz, !inp.frozen && !sim.life.player.seated && pb.state === "ok" && inp.jump ? JUMP_SPEED : 0, TICK_DT);
     physics.step(TICK_DT);
     sim.life.afterPhysics?.();
+    unstick(Math.hypot(vx, vz) > 0.5 && !sim.life.player.bike && !sim.life.player.seated && pb.state === "ok");
     sim.tick++;
     if (sim.clockRunning && sim.clockTick < lastTick) sim.clockTick++;
     if (sim.clockTick >= lastTick || sim.life.pageTurnRequested) sim.dayOver = true;
   };
+
+  // Wedged (between a plinth and someone's body, say): walking hard for a second without getting
+  // anywhere moves you to the nearest free spot, preferring the way you were trying to go.
+  let wedge = null;
+  function unstick(trying) {
+    const p = physics.playerState();
+    if (!trying) {
+      wedge = null;
+      return;
+    }
+    if (!wedge) wedge = { x: p.x, z: p.z, tick: sim.tick };
+    if (sim.tick - wedge.tick < 75) return;
+    const moved = Math.hypot(p.x - wedge.x, p.z - wedge.z);
+    wedge = { x: p.x, z: p.z, tick: sim.tick };
+    if (moved > 0.15) return;
+    // Just walking into a wall isn't being stuck: only when you're inside something, hemmed in
+    // by someone's body, or not standing on anything.
+    const people = [...sim.life.agents.values()].filter((a) => a.mode !== "hidden");
+    const hemmed = people.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 0.75);
+    if (!hemmed && p.grounded && !isBlocked(sim.nav, p.x, p.z)) return;
+    const yaw = sim.input.yaw;
+    for (const r of [0.6, 0.9, 1.3, 1.8]) {
+      for (let k = 0; k < 12; k++) {
+        const ang = yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+        const x = p.x + Math.sin(ang) * r;
+        const z = p.z + Math.cos(ang) * r;
+        if (isBlocked(sim.nav, x, z) || sim.life.walls(p.x, p.z, x, z) > 0 || people.some((a) => Math.hypot(a.x - x, a.z - z) < 0.7)) continue;
+        physics.teleportPlayer(x, Math.max(p.y, 0) + 0.05, z);
+        return;
+      }
+    }
+  }
 
   // Advance without a player watching (fast-forward to the entry hour).
   sim.fastForwardTo = (hour) => {

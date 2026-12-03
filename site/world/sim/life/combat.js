@@ -90,6 +90,12 @@ export function installCombat(L) {
     }
   };
 
+  // In a fight with you right now (and hasn't given up)?
+  L.inFight = (id) => {
+    const f = fights.get(id);
+    return Boolean(f && !f.gaveUp && BRAWLERS.has(id));
+  };
+
   L.setBlock = (on) => {
     L.player.blocking = Boolean(on);
   };
@@ -103,7 +109,7 @@ export function installCombat(L) {
     if (L.player.hand) return L.fail("handsFull");
     const t = target(REACH);
     if (!t || t.kind !== "agent" || t.a.id === "patrol") return L.fail("nothingThere");
-    L.player.collar = { id: t.a.id, until: sim.tick + 60 * 3 };
+    L.player.collar = { id: t.a.id, until: sim.tick + 60 * 5 };
     L.bodyImpulse(t.a, [0, 5, 0], "torso");
     L.say(t.a.id, "collared");
   };

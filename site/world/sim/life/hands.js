@@ -51,9 +51,12 @@ export function installHands(L) {
     const yaw = sim.input.yaw;
     const pitch = Math.max(-0.9, Math.min(0.6, sim.input.pitch || 0));
     const g = L.player.grip;
-    const dist = g.cls === "light" ? 0.55 : g.cls === "medium" ? 0.75 : 1.1;
-    const y = g.cls === "heavy" ? p.y + 0.35 : p.y + 1.2 + Math.sin(pitch) * dist * 0.8 - (g.cls === "medium" ? 0.2 : 0);
-    return [p.x + Math.sin(yaw) * dist, y, p.z + Math.cos(yaw) * dist];
+    // Winding up a throw pulls it back over your shoulder (not for things you drag).
+    const wind = g.cls === "heavy" ? 0 : Math.max(0, Math.min(1, sim.input.charge || 0));
+    const dist = (g.cls === "light" ? 0.55 : g.cls === "medium" ? 0.75 : 1.1) - wind * 0.4;
+    const y = g.cls === "heavy" ? p.y + 0.35 : p.y + 1.2 + Math.sin(pitch) * dist * 0.8 - (g.cls === "medium" ? 0.2 : 0) + wind * 0.3;
+    const side = wind * 0.25; // to your right
+    return [p.x + Math.sin(yaw) * dist - Math.cos(yaw) * side, y, p.z + Math.cos(yaw) * dist + Math.sin(yaw) * side];
   };
 
   L.handsStep = (dt) => {

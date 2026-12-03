@@ -255,6 +255,7 @@ export function installActions(L) {
       case "throw":
         // Holding someone by the collar: throw them instead.
         if (L.throwCollared()) return;
+        if (!L.player.hand) return; // (the collar slipped while you wound up: nothing to say)
         return release(Math.min(11, 3 + msg.charge * 8), msg.yaw, msg.pitch);
       case "chat": return chat(msg.target);
       case "shove": return L.shove();

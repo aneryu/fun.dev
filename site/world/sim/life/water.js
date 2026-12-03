@@ -13,6 +13,7 @@ export function installWater(L) {
   L.player.wading = false;
   const wasIn = new Set();
   let rippleAt = 0;
+  let strides = 0;
 
   const base = L.carrySpeed;
   L.carrySpeed = () => base() * (L.player.wading ? 0.5 : 1);
@@ -64,6 +65,8 @@ export function installWater(L) {
         rippleAt = sim.tick + 24;
         // A bow wave just ahead of your legs.
         L.events.push({ type: "ripple", at: [p.x + Math.sin(sim.input.yaw) * 0.45, POND.surface, p.z + Math.cos(sim.input.yaw) * 0.45] });
+        // Kicking through the water: a splash every other stride.
+        if (strides++ % 2 === 0) L.events.push({ type: "splash", at: [p.x + Math.sin(sim.input.yaw) * 0.6, POND.surface + 0.1, p.z + Math.cos(sim.input.yaw) * 0.6] });
       }
     }
   };

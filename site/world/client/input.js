@@ -45,6 +45,8 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     if (!canPlay()) {
       // E also moves a conversation on / closes it (same key that opened it).
       if (e.code === "KeyE" && !e.repeat) onAction("enter");
+      // 1–9 pick a conversation option.
+      if (/^Digit[1-9]$/.test(e.code) && !e.repeat) onAction(`option${e.code.slice(5)}`);
       return;
     }
     if (e.code === "KeyF") {

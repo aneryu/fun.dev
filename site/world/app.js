@@ -5,7 +5,7 @@
 
 import { entryHour, formatHour, skyAt, wrapHour } from "./clock.js";
 import { WORLD_LOOK } from "./palette.js";
-import { drawWorld, zoneAt } from "./zones/index.js";
+import { EDGE, drawWorld, zoneAt } from "./zones/index.js";
 import { StaticLayer } from "./static-layer.js";
 import { startSim } from "./sim-client.js";
 import { NPC_BY_ID, NPCS } from "./npcs.js";
@@ -134,6 +134,7 @@ export async function bootWorld() {
   function onAction(id) {
     if (id === "escape") return dialogue.open && dialogue.close(true);
     if (id === "enter") return dialogue.open && dialogue.advance();
+    if (id.startsWith("option")) return dialogue.open && dialogue.choose(Number(id.slice(6)));
     if (dialogue.open) {
       if (id === "interact") dialogue.advance();
       return;
@@ -378,6 +379,7 @@ export async function bootWorld() {
   const wetEl = $("wet");
   const hintStrip = $("hint-strip");
   let lastKeepsakes = "";
+  let lastAtEdge = false;
   let frames = 0;
   let lastTick = 0;
   let tickMs = 0;
@@ -411,7 +413,8 @@ export async function bootWorld() {
           }
           if (e.type === "splash") splashes.push({ at: e.at, until: performance.now() + 1500 });
           if (e.type === "ripple") splashes.push({ at: e.at, ripple: true, born: performance.now(), until: performance.now() + 1600 });
-          if (e.type === "bubble" && e.key === "patrolCaught") hud.toast(c.caught, 4000);
+          if (e.type === "caught") hud.toast(c.caught, 5000);
+          if (e.type === "patrolGaveUp") hud.toast(c.patrolGaveUp, 3500);
           if (e.type === "dazed") hud.toast(c.dazed, 3500);
         }
         dialogue.onEvents(events);
@@ -436,19 +439,29 @@ export async function bootWorld() {
     // Movement intent → simulation (moving while seated stands you up).
     const move = input.move();
     if (life?.player.seated && (Math.abs(move.forward) > 0.1 || Math.abs(move.right) > 0.1 || move.jump)) act({ verb: "stand" });
-    sim.input({ ...move, yaw: view.yaw, pitch: view.pitch, frozen: false });
+    // (charge: winding up a throw — your hands pull back with the thing in them.)
+    sim.input({ ...move, yaw: view.yaw, pitch: view.pitch, frozen: false, charge: throwFrom !== null && life?.player.hand ? Math.min(1, (performance.now() - throwFrom) / 1000) : 0 });
 
     // Where you are, what you're looking at, what you can do.
     const house = houseAt(view.x, view.z);
     const owner = house ? NPC_BY_ID.get(house.resident)?.character?.name : null;
     const zone = zoneAt(view.x, view.z);
+    // Near the unseen walls where the paper ends.
+    const atEdge = Math.min(view.x - EDGE.x0, EDGE.x1 - view.x, view.z - EDGE.z0, EDGE.z1 - view.z) < 2.5;
+    if (atEdge && !lastAtEdge && chrome.started) hud.toast(c.edgeHint, 3500);
+    lastAtEdge = atEdge;
     chrome.badges(owner ? (lang === "en" ? `${owner.en}'s place` : `${owner.zh}家`) : zone.name[lang] || zone.name.zh, formatHour(hour));
     const interactables = gatherInteractables(state, time, life, snap?.bodyMap || new Map(), view, lang, c);
-    focus = canPlay() ? pickFocus(view, interactables, isTouch ? 0.4 : 0.62) : null;
+    focus = canPlay() ? pickFocus(view, interactables, isTouch ? 0.4 : 0.62, focus) : null;
     dom.reticle.classList.toggle("focused", Boolean(focus));
+    // Charge ring: throw (hold F, 1 s to full) or kick (hold the button, 0.8 s to full).
+    const chargeK = throwFrom !== null && life?.player.hand ? (performance.now() - throwFrom) / 1000 : attackFrom !== null ? (performance.now() - attackFrom - 220) / 580 : 0;
+    dom.reticle.classList.toggle("charging", chargeK > 0);
+    if (chargeK > 0) dom.reticle.style.setProperty("--charge", Math.min(1, chargeK).toFixed(2));
     // On a bike the hint strip shows how to ride.
     const hintText = life?.player.bike ? c.rideHint : c.lifeHint;
     if (hintStrip && hintStrip.textContent !== hintText) hintStrip.textContent = hintText;
+    if (hintStrip) hintStrip.hidden = dialogue.open; // (it sits under the conversation card)
     actionBar.render(canPlay() ? availableActions({ focus, hand: life?.player.hand, seated: life?.player.seated, copy: c, lang, keepsakes: life?.play.keepsakes, collar: life?.player.collar, touch: isTouch, bike: life?.player.bike, cart: life?.player.cart }) : []);
 
     const aspect = dom.canvas.width / Math.max(1, dom.canvas.height);

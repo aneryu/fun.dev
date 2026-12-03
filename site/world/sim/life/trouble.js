@@ -15,7 +15,8 @@ const HOME_DOOR = [-6.0, -2.0];
 
 export function installTrouble(L) {
   const { sim, nav } = L;
-  L.trouble = { points: 0, lastSeen: -1e9, level: 0, grounded: false, caughtAt: null };
+  L.trouble = { points: 0, lastSeen: -1e9, level: 0, grounded: false, caughtAt: null, holding: 0 };
+  L.player.held = false; // in Gu's grip for a moment before he walks you home
 
   const level = () => {
     const p = L.trouble.points;
@@ -69,8 +70,27 @@ export function installTrouble(L) {
     });
   }
 
+  // Caught: Gu has you by the arm for a moment (you see him, he says so), then walks you home.
+  function collar() {
+    const g = gu();
+    const p = L.playerPos();
+    L.trouble.holding = sim.tick + 100;
+    if (L.player.bike) L.dismount();
+    if (L.player.cart) L.grabCart();
+    L.player.held = true;
+    g.chase = null;
+    g.path = null;
+    g.mode = "stand";
+    g.yaw = Math.atan2(p.x - g.x, p.z - g.z);
+    L.player.face = { yaw: Math.atan2(g.x - p.x, g.z - p.z), pitch: 0.05, tick: sim.tick };
+    L.say("patrol", "patrolGotYou", { range: 40 });
+    L.events.push({ type: "caught" });
+  }
+
   function caught() {
     const g = gu();
+    L.player.held = false;
+    L.trouble.holding = 0;
     L.trouble.points = 0;
     L.trouble.grounded = true;
     L.trouble.caughtAt = sim.tick;
@@ -93,6 +113,10 @@ export function installTrouble(L) {
 
   L.troubleThink = () => {
     const t = L.trouble;
+    if (t.holding) {
+      if (sim.tick >= t.holding) caught();
+      return;
+    }
     const p = L.playerPos();
     // Seen by anyone awake? Then it doesn't cool down.
     let seen = false;
@@ -118,10 +142,11 @@ export function installTrouble(L) {
         g.chase.lostAt = sim.tick;
         L.once(`patrolShout:${Math.floor(sim.tick / 900)}`, () => L.say("patrol", "patrolStop", { range: 30 }));
       }
-      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0) return caught();
+      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0) return collar();
       if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || t.level < 2) {
         // Lost you for 20 town-minutes (or you've cooled down): he gives up.
         L.say("patrol", "patrolGivesUp", { range: 20 });
+        L.events.push({ type: "patrolGaveUp" });
         t.points = Math.min(t.points, 2);
         return standDown();
       }
@@ -131,6 +156,16 @@ export function installTrouble(L) {
         g.pathIdx = 1;
         g.goal = { activity: "chase", at: g.chase.lastKnown, run: true, speed: PATROL_RUN };
         g.mode = g.path && g.path.length > 1 ? "walk" : "stand";
+      }
+    }
+    // Someone you knocked flat keeps out of your way for a while (brawlers come back at you instead).
+    for (const a of L.agents.values()) {
+      if (!(sim.tick < (a.hardGrudgeUntil || 0)) || a.id === "patrol" || a.mode === "hidden" || a.errand || a.talking || a.bodyBusy) continue;
+      if (a.fleeUntil > sim.tick || L.inFight?.(a.id)) continue;
+      if (Math.hypot(a.x - p.x, a.z - p.z) < 2.6 && L.canSee(a, p.x, p.z)) {
+        a.fleeUntil = sim.tick + 300;
+        L.flee(a, 4);
+        L.say(a.id, "flooredGrudge");
       }
     }
     // Level 3: people who see you keep their distance.

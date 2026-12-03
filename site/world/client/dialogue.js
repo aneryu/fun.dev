@@ -24,7 +24,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       speakerEl.textContent = current.speaker[lang] || current.speaker.zh;
       stepEl.textContent = current.lines.length > 1 ? `${current.index + 1} / ${current.lines.length}` : "";
       textEl.textContent = line[lang] || line.zh;
-      nextBtn.textContent = current.index >= current.lines.length - 1 ? c.close : c.next;
+      nextBtn.textContent = `${current.index >= current.lines.length - 1 ? c.close : c.next}${keyHint()}`;
       // Extra button (e.g. the shelf's "clear"): needs a second click to confirm.
       if (current.extra) {
         const btn = document.createElement("button");
@@ -53,22 +53,27 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `dialogue-option ${cls}`;
-      btn.textContent = label;
+      // Numbered: 1–9 on the keyboard pick them.
+      const n = optionsEl.children.length + 1;
+      btn.textContent = n <= 9 ? `${n}. ${label}` : label;
       btn.addEventListener("click", fn);
       optionsEl.appendChild(btn);
     };
     const lp = getLife()?.player;
-    option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
+    if (!current.chatDone) option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
     if (lp?.hand) option(c.actions.give(itemName(lp.hand.kind, lang)), "give", () => act({ verb: "give", target: current.agentId }));
     for (const t of lp?.topics || []) {
       const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
       option(c.say + label, "", () => act({ verb: "say", target: current.agentId, topic: t }));
     }
-    nextBtn.textContent = c.bye;
+    nextBtn.textContent = `${c.bye}${keyHint()}`;
     el.hidden = false;
   }
 
   // `quiet`: closed with Esc (you wanted the mouse back) — otherwise play resumes (onClose).
+  // Desktop: the button also answers to E.
+  const keyHint = () => (window.matchMedia?.("(pointer: coarse)")?.matches ? "" : " (E)");
+
   function close(quiet = false) {
     if (current?.kind === "talk") act({ verb: "endTalk" });
     const was = Boolean(current);
@@ -102,6 +107,11 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       } else close();
     },
     close,
+    // Keyboard: the n-th option (1-based).
+    choose(n) {
+      const btn = optionsEl.querySelectorAll("button")[n - 1];
+      if (btn) btn.click();
+    },
     rerender: render,
     // Simulation events: what the person you're talking to says lands here.
     onEvents(events) {
@@ -110,6 +120,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       for (const e of events) {
         if (e.agent === current.agentId && (e.type === "reply" || e.type === "bubble")) {
           current.text = { zh: e.zh, en: e.en };
+          if (e.key === "chatDone") current.chatDone = true;
           changed = true;
         }
       }

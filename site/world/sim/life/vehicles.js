@@ -162,7 +162,15 @@ export function installVehicles(L) {
       steer = Math.abs(off) > 2.0 ? 0 : Math.max(-1, Math.min(1, -off * LOOK_STEER));
     }
     if (inp.frozen) steer = 0;
-    physics.vehicleInput(r.id, pedal, steer, brake, pedal === 0 && brake === 0 ? 0.3 : 0);
+    if (brake > 0 && speed < 0.6) {
+      // Stopped and still holding S: shuffle it backwards with your feet (off a kerb, out of a
+      // corner), turning a little the way you steer.
+      physics.vehicleInput(r.id, 0, steer, 0, 0);
+      physics.vehicleDrive(r.id, [-Math.sin(yaw) * 1.2, 0, -Math.cos(yaw) * 1.2], yaw + steer * 0.35, 2);
+    } else physics.vehicleInput(r.id, pedal, steer, brake, pedal === 0 && brake === 0 ? 0.3 : 0);
+    // Pedalling against something that won't give: tell them how to get out.
+    r.pushing = pedal > 0 && speed < 0.25 ? (r.pushing || 0) + 1 : 0;
+    if (r.pushing === 90) L.fail("bikeStuck");
 
     // Ran into someone: they take the blow (and a hard one throws you too).
     if (speed > 2) {

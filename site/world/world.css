@@ -165,6 +165,19 @@ body {
   opacity: 1;
 }
 
+/* Winding up a throw or a kick: a ring round the reticle fills with the charge (--charge 0–1). */
+.reticle.charging {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  background: conic-gradient(var(--orange) calc(var(--charge, 0) * 360deg), rgba(33, 31, 23, 0.25) 0);
+  -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px);
+  mask: radial-gradient(circle, transparent 8px, #000 9px);
+  border: 0;
+  box-shadow: none;
+  opacity: 1;
+}
+
 /* Interaction prompt */
 .prompt {
   position: absolute;

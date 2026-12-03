@@ -43,10 +43,12 @@ export function gatherInteractables(state, time, life, bodyMap, view, lang, copy
 }
 
 // The interactable you're looking at. Reticle first: whatever the centre of the screen is on
-// (the ray from your eyes passes within the thing's size), nearest wins. Failing that, the old
-// "roughly in front of you and close" pick, so small or awkward targets still come up.
-// Interactables with `from` (a box) only work from inside it (light switches: not through walls).
-export function pickFocus(view, interactables, minDot) {
+// (the ray from your eyes passes within the thing's size); of several, the best-centred wins.
+// Failing that, the old "roughly in front of you and close" pick, so awkward targets still come
+// up. The one you had stays picked unless another is clearly better centred (no flicker between
+// neighbours). `from` (a box): only from inside it (light switches: not through walls).
+// `reach`: horizontal distance the simulation allows (so a prompt never says "out of reach").
+export function pickFocus(view, interactables, minDot, prev = null) {
   const eyeY = view.eyeY();
   const dir = view.forward();
   let aimed = null;
@@ -56,6 +58,7 @@ export function pickFocus(view, interactables, minDot) {
   for (const item of interactables) {
     const f = item.from;
     if (f && !(view.x > f.x0 && view.x < f.x1 && view.z > f.z0 && view.z < f.z1)) continue;
+    if (item.reach && Math.hypot(item.pos[0] - view.x, item.pos[2] - view.z) > item.reach) continue;
     const dx = item.pos[0] - view.x;
     const dy = item.pos[1] - eyeY;
     const dz = item.pos[2] - view.z;
@@ -64,9 +67,12 @@ export function pickFocus(view, interactables, minDot) {
     const t = dx * dir[0] + dy * dir[1] + dz * dir[2];
     if (t <= 0) continue;
     const perp = Math.sqrt(Math.max(0, dist * dist - t * t));
-    if (perp <= (item.size ?? 0.3) + 0.05 * t && t < aimedT) {
+    // How centred it is for its size (small things get a floor so they aren't pixel hunts).
+    const tol = Math.max(0.25, item.size ?? 0.3) + 0.06 * t;
+    const off = (perp / tol) * (prev && item.id === prev.id ? 0.7 : 1);
+    if (off <= 1 && off < aimedT) {
       aimed = item;
-      aimedT = t;
+      aimedT = off;
     }
     const dot = t / dist;
     if (dot < minDot) continue;

@@ -10,6 +10,15 @@ import { terraceZone } from "./terrace.js";
 
 export const ZONES = [homeZone, streetZone, plazaZone, parkZone, terraceZone];
 
+// Where the paper ends: unseen walls a few metres past the town (the hills beyond are scenery).
+export const EDGE = { x0: -38, x1: 38, z0: -32, z1: 26 };
+const EDGE_WALLS = [
+  { x0: EDGE.x0 - 1, x1: EDGE.x0, z0: EDGE.z0 - 1, z1: EDGE.z1 + 1, yMax: 40 },
+  { x0: EDGE.x1, x1: EDGE.x1 + 1, z0: EDGE.z0 - 1, z1: EDGE.z1 + 1, yMax: 40 },
+  { x0: EDGE.x0 - 1, x1: EDGE.x1 + 1, z0: EDGE.z0 - 1, z1: EDGE.z0, yMax: 40 },
+  { x0: EDGE.x0 - 1, x1: EDGE.x1 + 1, z0: EDGE.z1, z1: EDGE.z1 + 1, yMax: 40 },
+];
+
 export function zoneAt(x, z) {
   for (const zone of ZONES) {
     const [x0, x1, z0, z1] = zone.bounds;
@@ -27,6 +36,7 @@ export function collectWorldGeometry(state, t) {
     if (z.floors) floors.push(...z.floors(state, t));
     if (z.interactables) interactables.push(...z.interactables(state, t));
   }
+  colliders.push(...EDGE_WALLS);
   return { colliders, floors, interactables };
 }
 

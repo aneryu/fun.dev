@@ -9,7 +9,8 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
   const out = [];
   // On a bike: pedal/steer with the usual movement keys; E gets off.
   if (bike) return [{ id: "getOff", key: "E", label: a.getOff }];
-  if (cart) out.push({ id: "letGo", key: "E", label: a.letGo });
+  // Pushing the cart: E lets go (and nothing else claims E meanwhile).
+  if (cart) return [{ id: "letGo", key: "E", label: a.letGo }];
   if (seated) out.push({ id: "stand", key: "Space", label: a.stand });
   if (focus) {
     if (focus.kind === "agent") {

@@ -34,9 +34,9 @@ export function createHands() {
       // Right hand: resting low (just in view) → reaching forward / holding / winding up a throw.
       const hold = holding ? 1 : 0;
       const wind = charge > 0 ? Math.min(1, charge) : 0;
-      const rf = 0.42 + reach * 0.3 + push * 0.28 + hold * 0.08 - wind * 0.2 + throwK * 0.35;
-      const ru = (holding || wind || reach > 0.02 || push > 0.02 || throwK > 0.02 ? -0.3 : -0.5) + reach * 0.12 + push * 0.1 + hold * 0.06 + wind * 0.18 + throwK * 0.1;
-      const rr = 0.2 - reach * 0.08 - push * 0.06 + wind * 0.06;
+      const rf = 0.42 + reach * 0.3 + push * 0.28 + hold * 0.08 - wind * 0.3 + throwK * 0.35;
+      const ru = (holding || wind || reach > 0.02 || push > 0.02 || throwK > 0.02 ? -0.3 : -0.5) + reach * 0.12 + push * 0.1 + hold * 0.06 + wind * 0.24 + throwK * 0.1;
+      const rr = 0.2 - reach * 0.08 - push * 0.06 + wind * 0.14;
       let rightHand = at(rr, ru, rf);
       // Holding something real: the hands are on it.
       const spread = holding?.spread ?? 0.13;

@@ -221,10 +221,15 @@ test("bikes: get on, pedal up to speed, lean into a turn, brake, get off and it 
   }
   assert.ok(lean > 0.12, `leans into the turn (${lean.toFixed(2)} rad)`);
   sim.input.right = 0;
-  sim.input.forward = -1;
-  ticks(150);
-  assert.ok(speed() < 0.5, "brakes to a stop");
+  sim.input.forward = -1; // brakes to a stop (and then, still held, would back up: GTA)
+  let slowest = 99;
+  for (let i = 0; i < 150 && slowest > 0.5; i++) {
+    ticks(1);
+    slowest = Math.min(slowest, speed());
+  }
+  assert.ok(slowest < 0.5, "brakes to a stop");
   sim.input.forward = 0;
+  ticks(30);
   L.act({ verb: "bike" });
   assert.equal(L.player.bike, null);
   ticks(240);
@@ -361,4 +366,37 @@ test("chatting: two more lines each, then they've said their piece; a shout call
   ticks(60 * 10);
   const q = L.playerPos();
   assert.ok(Math.hypot(coming.x - q.x, coming.z - q.z) < 2.4, `${coming.id} came over`);
+});
+
+test("wedged against someone and a plinth: walking on frees you within a couple of seconds", async () => {
+  const { sim, L, ticks, until } = await day();
+  until(12.0);
+  const h = L.agent("detective-holmes");
+  // Pin her in place (she's studying the sculpture) and push into her.
+  h.lingerUntil = sim.tick + 60 * 60;
+  sim.physics.teleportPlayer(h.x - 0.45, 0.05, h.z);
+  sim.input.yaw = Math.PI / 2; // straight at her
+  ticks(3);
+  const start = L.playerPos();
+  sim.input.forward = 1;
+  ticks(60 * 3);
+  sim.input.forward = 0;
+  const p = L.playerPos();
+  assert.ok(Math.hypot(p.x - start.x, p.z - start.z) > 0.4, "got past / out");
+});
+
+test("bikes: stopped, holding S backs the bike up", async () => {
+  const { sim, L, teleport, ticks } = await day({ startHour: 10 });
+  const state = () => sim.physics.vehicleState("bike-1");
+  const start = state().pos;
+  teleport(start[0], start[2] - 1.1, 0);
+  L.act({ verb: "bike", target: "bike-1" });
+  ticks(10);
+  const a = state().pos;
+  sim.input.forward = -1;
+  ticks(90);
+  sim.input.forward = 0;
+  const b = state().pos;
+  assert.ok(a[2] - b[2] > 0.6, `went backwards (${(a[2] - b[2]).toFixed(2)} m)`);
+  assert.equal(L.player.bike?.id, "bike-1", "still on it");
 });
