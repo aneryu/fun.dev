@@ -53,7 +53,7 @@ export function installItems(L) {
     if (L.player.grip?.id === item.id) L.player.grip = null;
     const prev = item.holder ? L.agent(item.holder) : null;
     if (prev && prev.holding === item.id) prev.holding = null;
-    if (item.holder === "player") {
+    if (item.holder === "player" || item.holder === "pocket") {
       if (L.player.hand === item.id) L.player.hand = null;
       L.player.pockets = L.player.pockets.map((p) => (p === item.id ? null : p));
     }

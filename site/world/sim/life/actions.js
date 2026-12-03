@@ -131,7 +131,8 @@ export function installActions(L) {
     const a = L.agent(agentId);
     const id = itemId || L.player.hand;
     const item = id ? L.items.get(id) : null;
-    if (!item || item.holder !== "player") return fail("emptyHands");
+    const mine = item && (item.holder === "player" || (item.holder === "pocket" && L.player.pockets.includes(id)));
+    if (!mine) return fail("emptyHands");
     if (!a || !reachable(a.x, a.z, TALK_REACH + 0.2)) return;
     if (!awake(a)) return fail("asleep");
     if (sim.tick < a.grudgeUntil) return reply(a.id, sim.tick < (a.hardGrudgeUntil || 0) ? "flooredGrudge" : "grudge");

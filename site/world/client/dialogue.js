@@ -67,12 +67,8 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
     }
     for (const t of lp?.topics || []) {
       const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
-      if (said.has(`${current.agentId}:${t}`)) continue; // told them already today
-      const who = current.agentId;
-      option(c.say + label, "", () => {
-        said.add(`${who}:${t}`);
-        act({ verb: "say", target: who, topic: t });
-      });
+      // (Kept on offer: a topic can matter later in the day even if it didn't yet.)
+      option(c.say + label, "", () => act({ verb: "say", target: current.agentId, topic: t }));
     }
     nextBtn.textContent = `${c.bye}${keyHint()}`;
     el.hidden = false;
@@ -81,7 +77,6 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
   // `quiet`: closed with Esc (you wanted the mouse back) — otherwise play resumes (onClose).
   // People who've said all they have to say today (no more "chat a bit more").
   const chatted = new Set();
-  const said = new Set(); // "agent:topic" told today
 
   // Desktop: the button also answers to E.
   const keyHint = () => (window.matchMedia?.("(pointer: coarse)")?.matches ? "" : " (E)");
@@ -119,10 +114,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       } else close();
     },
     close,
-    newDay: () => {
-      chatted.clear();
-      said.clear();
-    },
+    newDay: () => chatted.clear(),
     // Keyboard: the n-th option (1-based).
     choose(n) {
       const btn = optionsEl.querySelectorAll("button")[n - 1];

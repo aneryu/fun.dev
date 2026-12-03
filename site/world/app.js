@@ -234,6 +234,26 @@ export async function bootWorld() {
       // storage full / private mode: they last until you close the tab
     }
   };
+  // Coins you've earned carry over too (this browser only), like keepsakes.
+  const COINS_KEY = "fundev-coins";
+  const loadCoins = () => {
+    try {
+      const v = Number(localStorage.getItem(COINS_KEY));
+      return localStorage.getItem(COINS_KEY) !== null && Number.isFinite(v) && v >= 0 ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  let lastCoins = null;
+  const saveCoins = (n) => {
+    if (n === lastCoins) return;
+    lastCoins = n;
+    try {
+      localStorage.setItem(COINS_KEY, String(n));
+    } catch {
+      // storage full / private mode
+    }
+  };
   function openShelf() {
     const c = copyFor(chrome.lang);
     const owned = life?.play.keepsakes || [];
@@ -313,7 +333,7 @@ export async function bootWorld() {
   const customs = NPCS.filter((n) => n.custom).map((n) => ({ id: n.id, zone: getRole(n.role).zone }));
   chrome.setStatus(chrome.lang === "en" ? "Waking the town…" : "正在唤醒小镇…");
   try {
-    sim = await startSim({ startHour, spawn: { x: view.x, y: view.y, z: view.z }, customs, keepsakes: loadKeepsakes() });
+    sim = await startSim({ startHour, spawn: { x: view.x, y: view.y, z: view.z }, customs, keepsakes: loadKeepsakes(), coins: loadCoins() });
   } catch (err) {
     console.warn("Simulation unavailable:", err?.message || err);
     chrome.fatal(copyFor(chrome.lang).noSim);
@@ -461,6 +481,9 @@ export async function bootWorld() {
       if (ks.join() !== lastKeepsakes) {
         lastKeepsakes = ks.join();
         saveKeepsakes(ks);
+      }
+      if (Number.isFinite(life.player.coins)) {
+        saveCoins(life.player.coins);
       }
       const guFar = life.trouble.guDist;
       hud.trouble(life.trouble.level, life.trouble.chased, guFar !== null && guFar !== undefined ? c.guComing(Math.max(1, Math.round(guFar / 5) * 5)) : c.trouble[life.trouble.level]);

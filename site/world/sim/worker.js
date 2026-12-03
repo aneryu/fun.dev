@@ -33,7 +33,7 @@ async function buildDay(hour, spawn, { newDay = false } = {}) {
 }
 
 async function init(msg) {
-  config = { seed: msg.seed, customs: msg.customs || [], keepsakes: msg.keepsakes || [], day: 1 };
+  config = { seed: msg.seed, customs: msg.customs || [], keepsakes: msg.keepsakes || [], coins: Number.isFinite(msg.coins) ? msg.coins : null, day: 1 };
   await buildDay(msg.startHour, msg.spawn);
   if (!looping) {
     looping = true;

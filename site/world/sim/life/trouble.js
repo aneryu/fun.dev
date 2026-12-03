@@ -3,7 +3,8 @@
 //  - 1+ point: level 1 (people remember); 3+: level 2 (Patrol Gu comes running, whistle);
 //    6+: level 3 (everyone keeps away, Milo won't serve you).
 //  - Out of everyone's sight, it cools down; Gu gives up when he loses you long enough.
-//  - Caught: walked home, door locked from outside, grounded for the rest of the day.
+//  - Caught: walked home, door locked from outside for half a town-hour (GROUNDED_HOURS).
+//  - Home with the door shut (and him outside): hidden — he waits at the door, then gives up.
 
 import { findPath } from "../nav.js";
 
@@ -154,13 +155,16 @@ export function installTrouble(L) {
     if (t.level >= 2 && g.mode === "hidden" && !t.grounded) dispatch();
     if (g.chase) {
       // Home with the door shut: you're hidden — he won't break in (he waits outside, then gives up).
-      const atHome = p.x > HOME_ROOM.x0 && p.x < HOME_ROOM.x1 && p.z > HOME_ROOM.z0 && p.z < HOME_ROOM.z1;
-      const hidden = atHome && !sim.state.homeDoorOpen;
+      const inRoom = (x, z) => x > HOME_ROOM.x0 && x < HOME_ROOM.x1 && z > HOME_ROOM.z0 && z < HOME_ROOM.z1;
+      const atHome = inRoom(p.x, p.z);
+      // (Only if he's outside: shut the door with him in the room and you're simply caught.)
+      const hidden = atHome && !sim.state.homeDoorOpen && !inRoom(g.x, g.z);
       if (atHome && !hidden) L.once(`closeDoorHint:${g.chase.since}`, () => L.events.push({ type: "notice", key: "closeDoor" }));
       const sees = !hidden && L.canSee(g, p.x, p.z, { range: 26, fov: 0.2 });
       if (sees) {
         g.chase.lastKnown = [p.x, p.z];
         g.chase.lostAt = sim.tick;
+        g.chase.atDoor = false; // (hide again later and he goes back to the door)
         t.lastSeen = sim.tick; // nothing cools while he has eyes on you
         L.once(`patrolShout:${Math.floor(sim.tick / 900)}`, () => L.say("patrol", "patrolStop", { range: 30 }));
       } else if (hidden && g.chase.lastKnown && !g.chase.atDoor) {

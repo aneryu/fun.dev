@@ -38,8 +38,8 @@ export function installCombat(L) {
       const d = Math.hypot(dx, dz);
       if (d > range || d < 0.05) continue;
       if ((dx * fx + dz * fz) / d < 0.55) continue;
-      // (A bench or table edge between you at arm's length doesn't stop a shove; a wall does.)
-      if (d > 1.2 && L.walls(p.x, p.z, a.x, a.z)) continue;
+      // (Walls here are only head-high ones — sim/nav.js — so benches and tables don't block.)
+      if (L.walls(p.x, p.z, a.x, a.z)) continue;
       if (!best || d < best.d) best = { kind: "agent", a, d };
     }
     for (const it of L.items.values()) {

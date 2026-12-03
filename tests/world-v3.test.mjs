@@ -498,3 +498,19 @@ test("hiding from the patrol: home with the door shut, he waits outside and give
   assert.ok(gaveUp, "he gave up");
   assert.equal(L.trouble.grounded, false, "not caught");
 });
+
+test("hand over something from your pocket (the envelope to Worn out)", async () => {
+  const { sim, L, ticks, until, faceAgent } = await day();
+  until(10.6);
+  const at = sim.physics.bodyPosition("envelope");
+  sim.physics.teleportPlayer(at[0], 0.05, at[2] - 0.8);
+  sim.input.yaw = 0;
+  ticks(3);
+  L.act({ verb: "pickup", target: "envelope" });
+  L.act({ verb: "stow", slot: 0 });
+  assert.equal(L.player.pockets[0], "envelope", "in the pocket");
+  faceAgent("gloomy", 1.8);
+  L.act({ verb: "give", target: "gloomy", item: "envelope" });
+  assert.equal(L.flags.B, true, "he got it");
+  assert.equal(L.player.pockets[0], null, "and the pocket is empty");
+});
