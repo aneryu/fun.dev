@@ -254,3 +254,56 @@ test("bikes: ride into someone and they go down (and so do you, at speed)", asyn
   assert.equal(L.player.bike, null, "you came off");
   assert.notEqual(L.player.body.state, "ok", "and hit the ground");
 });
+
+test("bikes: the bike heads where you look (A/D still steer directly)", async () => {
+  const { sim, L, teleport, ticks } = await day({ startHour: 10 });
+  const state = () => sim.physics.vehicleState("bike-1");
+  const start = state().pos;
+  teleport(start[0], start[2] - 1.1, 0);
+  L.act({ verb: "bike", target: "bike-1" });
+  sim.input.forward = 1;
+  ticks(60);
+  sim.input.yaw = 0.7; // look left of the way it's pointing
+  ticks(150);
+  const [x, y, z, w] = state().quat;
+  const yaw = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+  assert.ok(Math.abs(yaw - 0.7) < 0.3, `turned towards your look (${yaw.toFixed(2)} rad)`);
+});
+
+test("getting on a bike from a bench stands you up first; the cart can be taken from its side", async () => {
+  const { sim, L, ticks } = await day({ startHour: 10 });
+  let seat = null;
+  for (const s of sim.seats.filter((x) => x.id !== "home-chair")) {
+    sim.physics.teleportPlayer(s.seat.standPos[0], 0.05, s.seat.standPos[2]);
+    sim.input.yaw = Math.atan2(s.seat.x - s.seat.standPos[0], s.seat.z - s.seat.standPos[2]);
+    ticks(3);
+    L.act({ verb: "sit", target: s.id });
+    if (L.player.seated) {
+      seat = s;
+      break;
+    }
+  }
+  assert.ok(seat, "sitting somewhere");
+  sim.physics.placeVehicle("bike-2", [seat.seat.standPos[0], 0.71, seat.seat.standPos[2] + 0.6], 0);
+  ticks(5);
+  L.act({ verb: "bike", target: "bike-2" });
+  assert.equal(L.player.bike?.id, "bike-2");
+  assert.equal(L.player.seated, null, "no longer sitting");
+  L.act({ verb: "bike" });
+
+  // The cart points +x; come at it from the side.
+  const c = sim.physics.vehicleState("cart-1").pos;
+  sim.physics.teleportPlayer(c[0], 0.05, c[2] - 1.3);
+  sim.input.yaw = 0;
+  ticks(3);
+  L.act({ verb: "cart", target: "cart-1" });
+  assert.equal(L.player.cart, "cart-1");
+  assert.ok(Math.abs(L.player.face.yaw - Math.PI / 2) < 0.2, "turned to the handle");
+  sim.input.yaw = L.player.face.yaw;
+  sim.input.forward = 1;
+  ticks(120);
+  sim.input.forward = 0;
+  assert.equal(L.player.cart, "cart-1", "still holding it");
+  const c2 = sim.physics.vehicleState("cart-1").pos;
+  assert.ok(c2[0] - c[0] > 1.5, `pushed it along (${(c2[0] - c[0]).toFixed(2)} m)`);
+});

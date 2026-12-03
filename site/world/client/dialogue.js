@@ -7,7 +7,7 @@ import { NPC_BY_ID } from "../npcs.js";
 import { TOPICS } from "../sim/lines.js";
 import { itemName } from "../items-view.js";
 
-export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextBtn, act, getLife, getCopy, getLang }) {
+export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextBtn, act, getLife, getCopy, getLang, onClose = () => {} }) {
   let current = null; // { kind: "read", speaker, lines, index } | { kind: "talk", agentId, text, opened }
 
   function render() {
@@ -67,10 +67,13 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
     el.hidden = false;
   }
 
-  function close() {
+  // `quiet`: closed with Esc (you wanted the mouse back) — otherwise play resumes (onClose).
+  function close(quiet = false) {
     if (current?.kind === "talk") act({ verb: "endTalk" });
+    const was = Boolean(current);
     current = null;
     render();
+    if (was && quiet !== true) onClose();
   }
 
   nextBtn.addEventListener("click", () => api.advance());

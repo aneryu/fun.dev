@@ -18,6 +18,7 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
     bobAmount: 0,
     seated: null, // { id, yaw } from the simulation
     ride: null, // { yaw, roll } of the bike you're on
+    faceTick: null,
   };
 
   v.look = (dYaw, dPitch) => {
@@ -26,14 +27,21 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
   };
 
   // Copy the simulated body in; bob the head while walking on the ground.
-  v.follow = (p, seated, dt, reducedMotion, ride = null) => {
+  // `steering`: A/D held on a bike — then the view turns with the bike. Otherwise your look is
+  // where you're going: the bike steers towards it (sim/life/vehicles.js).
+  // `face`: { yaw, tick } from the simulation when it turns you (taking the cart's handle).
+  v.follow = (p, seated, dt, reducedMotion, ride = null, steering = false, face = null) => {
     const moved = Math.hypot(p.x - v.x, p.z - v.z);
-    // On a bike the view turns with it (your mouse look stays on top of that).
+    if (face && face.tick !== v.faceTick) {
+      v.yaw = face.yaw;
+      if (face.pitch !== undefined) v.pitch = face.pitch;
+      v.faceTick = face.tick;
+    }
     if (ride && !v.ride) {
       v.yaw = ride.yaw;
       v.pitch = -0.18;
     }
-    else if (ride) v.yaw += Math.atan2(Math.sin(ride.yaw - v.ride.yaw), Math.cos(ride.yaw - v.ride.yaw));
+    else if (ride && steering) v.yaw += Math.atan2(Math.sin(ride.yaw - v.ride.yaw), Math.cos(ride.yaw - v.ride.yaw));
     v.ride = ride;
     if (seated && !v.seated) {
       v.yaw = seated.yaw;

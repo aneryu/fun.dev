@@ -134,8 +134,10 @@ export const homeZone = {
       // Your own lights: ceiling bulb in the evening, desk lamp later
       if (d.light && d.env) {
         const evening = d.env.lamps;
-        d.light([-6.0, 2.9, -6.0], WINDOW_WARM, 8, 1.0 * evening);
-        d.light([-2.95, 1.3, -8.6], WINDOW_WARM, 4, 0.8 * evening);
+        d.light([-6.0, 2.75, -6.0], WINDOW_WARM, 9, 1.7 * evening);
+        d.light([-2.95, 1.3, -8.6], WINDOW_WARM, 4.5, 1.2 * evening);
+        // The bulb you can see (it's what makes the room read as "lit").
+        if (evening > 0.05 && d.glow) d.ball([-6.0, 2.78, -6.0], 0.08, { fill: d.glow([1, 0.86, 0.55], evening) }, { width: 0.4 });
       }
     }
 

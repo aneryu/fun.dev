@@ -81,10 +81,13 @@ try {
     await shot("bike-4-left-lying");
   }
   if (want("cart")) {
-    await E(`window.__WORLD__.teleport(6.4, 0, -11.0, 0, -0.2)`);
+    // Come at it from the side (it points +x): taking the handle walks you round to it.
+    await E(`window.__WORLD__.teleport(3.5, 0, -7.4, 0, -0.2)`);
     await sleep(1200);
     await shot("cart-0");
-    await E(`window.__WORLD__.act({ verb: "cart" })`);
+    await key("KeyE", true);
+    await key("KeyE", false);
+    await sleep(300);
     await hold(["KeyW"], 1200);
     await shot("cart-1-pushing");
   }

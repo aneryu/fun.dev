@@ -713,6 +713,8 @@ export function createJoltPhysics(Jolt) {
         y: p.GetY(),
         z: p.GetZ(),
         vy: v.GetY(),
+        vx: v.GetX(),
+        vz: v.GetZ(),
         grounded: character.GetGroundState() === Jolt.EGroundState_OnGround,
       };
     },

@@ -1,5 +1,8 @@
 // All /world interface text, Chinese and English.
 
+// Item names are written as labels ("Blue envelope"); inside a sentence they start lower-case.
+const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
 export const UI_COPY = {
   zh: {
     title: "fun.dev",
@@ -11,8 +14,9 @@ export const UI_COPY = {
     keyInteract: "E / 点击：交互（看屏幕下方的动作栏）",
     keyJump: "Space / Shift：跳跃 / 快走",
     keyFight: "左键：推（按住：踢）· 右键：挡 · C：抓衣领 · F：扔",
-    keyRide: "F / E：上下自行车 · 骑车时 W 蹬 S 刹 A/D 转向",
-    rideHint: "W 蹬车 · S 刹车 · A/D 转向 · Shift 用力蹬 · E 下车",
+    keyRide: "E：上下车 · 推手推车 · 骑车时 W 蹬 S 刹，往哪看就往哪骑（A/D 也能拐）",
+    keys: { lmb: "左键", lmbHold: "按住左键", rmb: "右键" },
+    rideHint: "W 蹬车 · S 刹车 · 往哪看就往哪骑（A/D 急拐）· Shift 用力蹬 · E 下车",
     hint: "WASD 移动 · 鼠标环顾 · E 交互 · Space 跳跃 · Esc 释放鼠标",
     sitHint: "已坐下 · 按 WASD 或 Space 起身",
     lifeHint: "WASD 移动 · 鼠标环顾 · V 喊 · 1–3 口袋 · Esc 释放鼠标",
@@ -85,13 +89,14 @@ export const UI_COPY = {
     keyInteract: "E / Click: interact (see the action bar)",
     keyJump: "Space / Shift: Jump / Brisk",
     keyFight: "Left click: shove (hold: kick) · Right: block · C: grab collar · F: throw",
-    keyRide: "F / E: get on or off a bike · riding: W pedal, S brake, A/D steer",
-    rideHint: "W pedal · S brake · A/D steer · Shift pedal hard · E get off",
+    keyRide: "E: get on/off a bike · push the cart · riding: W pedal, S brake, steer by looking (A/D for sharp turns)",
+    keys: { lmb: "LMB", lmbHold: "Hold LMB", rmb: "RMB" },
+    rideHint: "W pedal · S brake · steer by looking (A/D sharp turn) · Shift pedal hard · E get off",
     hint: "WASD Move · Mouse Look · E Interact · Space Jump · Esc Unlock",
     sitHint: "Seated · Press WASD or Space to stand",
     lifeHint: "WASD move · mouse look · V shout · 1–3 pockets · Esc release mouse",
     keepsakeKeys: { brush: "B", harmonica: "H" },
-    actions: { talk: "Talk", give: (n) => `Give ${n}`, push: "Shove", drop: "Drop", throw: "Hold to throw", sit: "Sit", stand: "Stand up", pickUp: (n) => `Pick up ${n}`, shout: "Shout", doodle: "Doodle", harmonica: "Play harmonica", ride: "Ride a loop", kick: "Kick", collar: "Grab collar", throwPerson: "Throw them", block: "Block", bike: "Ride the bike", getOff: "Get off", cart: "Push the cart", letGo: "Let go" },
+    actions: { talk: "Talk", give: (n) => `Give ${lc(n)}`, push: "Shove", drop: "Drop", throw: "Hold to throw", sit: "Sit", stand: "Stand up", pickUp: (n) => `Pick up ${lc(n)}`, shout: "Shout", doodle: "Doodle", harmonica: "Play harmonica", ride: "Ride a loop", kick: "Kick", collar: "Grab collar", throwPerson: "Throw them", block: "Block", bike: "Ride the bike", getOff: "Get off", cart: "Push the cart", letGo: "Let go" },
     day: (n) => `Day ${n}`,
     pageTurn: "Turning the page…",
     riding: "Riding Route 7 around town…",
@@ -105,7 +110,7 @@ export const UI_COPY = {
     trouble: ["", "People remember you", "Patrol Gu is coming! Get out of sight", "The whole town avoids you"],
     noSim: "This browser can't run the town simulation (it needs WebAssembly and Web Workers). Try a recent Chrome, Edge, Safari or Firefox.",
     talkTo: (n) => `Talk to ${n}`,
-    pickUp: (n) => `Pick up ${n}`,
+    pickUp: (n) => `Pick up ${lc(n)}`,
     takeFromBoard: "Take the keys off the board",
     give: (n) => `Give them the ${n}`,
     say: "Say: ",

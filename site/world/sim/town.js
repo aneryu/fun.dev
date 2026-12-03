@@ -183,6 +183,7 @@ export function resolvePlace(name) {
 // ---- reality rules (docs/world-modules.md §3.5) ----------------------------------------------------
 export const REACH = 1.3; // m: take / give / push / switch — arm's length (horizontal, from your centre)
 export const TALK_REACH = 2.4; // m: conversation distance
+export const VEHICLE_REACH = 2.2; // m: get on a bike / take the cart handle (they are big: you reach for any part)
 export const FACING_COS = 0.5; // must face the target within ±60°
 export const SPEECH_RANGE = 6; // m: a normal voice; each wall halves it
 export const SHOUT_RANGE = 20; // m

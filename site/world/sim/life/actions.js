@@ -205,6 +205,7 @@ export function installActions(L) {
     const b = ROW_HOUSES.find((h) => h.id === houseId);
     if (!b) return;
     const g = houseGeometry(b);
+    if (L.playerPos().z < g.inner.z0) return fail("tooFar"); // the switch is inside
     if (!reachable(g.doorX + 0.9, g.fz + 0.25, REACH + 0.4)) return;
     L.setLight(houseId, !L.houses[houseId]?.light, true);
   }
@@ -234,6 +235,8 @@ export function installActions(L) {
     const [x, y, z] = s.seat.standPos;
     L.physics.teleportPlayer(x, y + 0.05, z);
   }
+
+  L.standUp = stand;
 
   L.act = (msg) => {
     switch (msg.verb) {
@@ -270,7 +273,7 @@ export function installActions(L) {
       case "sleep": return L.sleepInBed();
       case "rideBus": return L.rideBus();
       case "bike": return L.mountBike(msg.target);
-      case "cart": return L.grabCart();
+      case "cart": return L.grabCart(msg.target);
       case "doodle": return L.doodle(msg.yaw);
       case "harmonica": return L.playHarmonica();
       case "fillBalloon": return L.fillBalloon();

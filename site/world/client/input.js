@@ -29,6 +29,10 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     KeyC: "collar",
     KeyH: "harmonica",
   };
+  let lockedAt = 0;
+  document.addEventListener("pointerlockchange", () => {
+    if (document.pointerLockElement === canvas) lockedAt = performance.now();
+  });
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") {
       onAction("escape");
@@ -38,7 +42,11 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
       onAction("enter");
       return;
     }
-    if (!canPlay()) return;
+    if (!canPlay()) {
+      // E also moves a conversation on / closes it (same key that opened it).
+      if (e.code === "KeyE" && !e.repeat) onAction("enter");
+      return;
+    }
     if (e.code === "KeyF") {
       if (!e.repeat) onAction("throwStart");
       return;
@@ -97,6 +105,8 @@ export function createInput({ canvas, joystickEl, joystickKnobEl, jumpBtn, isTou
     if (e.pointerType === "mouse") {
       if (!canPlay()) return;
       if (document.pointerLockElement === canvas) {
+        // Browsers sometimes report one huge jump right after the pointer locks: ignore it.
+        if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300 || performance.now() - lockedAt < 60) return;
         view.look(e.movementX * 0.0022, e.movementY * 0.0022);
       } else if (mouseDrag) {
         view.look((e.clientX - mouseDrag[0]) * 0.0045, (e.clientY - mouseDrag[1]) * 0.0045);

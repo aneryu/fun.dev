@@ -13,7 +13,7 @@ import { ITEM_KINDS } from "../sim/town.js";
 // Things that tumble are drawn as oriented boxes (cardboard boxes and their pieces).
 const BOXY = new Set(["crate", "bigCrate", "shard"]);
 
-export function buildFrame({ view, aspect, env, time, state, life, bodyMap, renderer, staticLayer, talkingTo, splashes = [], hands = null, now = 0, charge = 0, blocking = false }) {
+export function buildFrame({ view, aspect, env, time, state, life, bodyMap, renderer, staticLayer, talkingTo, splashes = [], focus = null, hands = null, now = 0, charge = 0, blocking = false }) {
   const cam = view.fullCamera(aspect, 62);
   const d = new WorldDrawing(WORLD_LOOK, cam, time, env, { realShadows: renderer.realShadows, shadowSize: renderer.shadowSize });
   d.part = "dynamic";
@@ -26,6 +26,12 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
     drawPlay(d, life, splashes);
     drawSheets(d, life.soft);
     for (const v of life.vehicles || []) (v.kind === "bike" ? drawBike : drawCart)(d, v);
+  }
+  // What E would act on: a thin orange ring round it (zone fixtures like doors and boards
+  // and people are obvious; this is for things you can pick up or ride).
+  if (focus && (focus.kind === "item" || focus.vehicleId)) {
+    const r = (focus.size ?? 0.3) * 0.95 + 0.06;
+    d.stroke(d.ringPoints(focus.pos, r, cam.right, cam.up, 32), { width: 1.1, color: PALETTE.orange, wobble: 0.4 });
   }
   // Your hands (and the thing in them), last so they sit in front.
   if (hands && life) {

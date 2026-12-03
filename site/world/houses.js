@@ -75,6 +75,7 @@ export function houseInteractables(b) {
       kind: "act",
       pos: [g.doorX + DOOR_HALF + 0.35, 1.3, g.fz + WALL + 0.05],
       radius: 2.2,
+      from: g.inner, // from inside the room (not through the wall)
       label: { zh: "按一下电灯开关", en: "Flip the light switch" },
       onInteract(ctx) {
         ctx.act?.({ verb: "toggleLight", target: b.id });

@@ -908,6 +908,12 @@ body {
   inset: 0;
   pointer-events: none;
   box-shadow: inset 0 0 120px 30px rgba(75, 163, 199, 0.55);
+  /* The splash hits, then you just feel damp: it fades to a faint edge. */
+  animation: wet-fade 5s ease-out forwards;
+}
+
+@keyframes wet-fade {
+  to { opacity: 0.18; }
 }
 
 .wet-overlay[hidden] {

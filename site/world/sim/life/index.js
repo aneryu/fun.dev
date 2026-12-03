@@ -116,6 +116,7 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
         topics: [...L.player.topics],
         coins: L.player.coins,
         talkingTo: L.player.talkingTo,
+        face: L.player.face || null,
         body: L.playerBodySnapshot(),
         blocking: L.player.blocking,
         wading: L.player.wading,

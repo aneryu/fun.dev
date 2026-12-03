@@ -13,10 +13,11 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
   if (seated) out.push({ id: "stand", key: "Space", label: a.stand });
   if (focus) {
     if (focus.kind === "agent") {
-      out.push({ id: "interact", key: "E", label: `${a.talk} · ${focus.name}` });
+      // Someone on the floor isn't chatting.
+      if (!focus.down) out.push({ id: "interact", key: "E", label: `${a.talk} · ${focus.name}` });
       if (hand) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
-      out.push({ id: "shove", key: "🖱左", label: a.push });
-      out.push({ id: "kick", key: "按住🖱左", label: a.kick, hold: "attack" });
+      out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
+      out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
       if (!hand) out.push({ id: "collar", key: "C", label: a.collar });
     } else if (focus.kind === "seat") {
       if (!seated) out.push({ id: "interact", key: "E", label: focus.label[lang] || focus.label.zh });
@@ -29,7 +30,7 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
     out.push({ id: "throw", key: "F", label: a.throw, hold: "throw" });
   }
   if (collar) out.push({ id: "throw", key: "F", label: a.throwPerson, hold: "throw" });
-  if (touch && !seated) out.push({ id: "block", key: "🖱右", label: a.block, hold: "block" });
+  if (touch && !seated) out.push({ id: "block", key: copy.keys.rmb, label: a.block, hold: "block" });
   // Keepsake abilities are always at hand once you have them.
   if (!seated && keepsakes.includes("brush")) out.push({ id: "doodle", key: "B", label: a.doodle });
   if (keepsakes.includes("harmonica")) out.push({ id: "harmonica", key: "H", label: a.harmonica });

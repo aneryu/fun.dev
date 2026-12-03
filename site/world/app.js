@@ -12,7 +12,7 @@ import { NPC_BY_ID, NPCS } from "./npcs.js";
 import { getRole } from "../show/character.js";
 import { createHud } from "./hud.js";
 import { houseAt } from "./houses.js";
-import { KEEPSAKES } from "./sim/town.js";
+import { KEEPSAKES, VEHICLE_REACH } from "./sim/town.js";
 import { copyFor } from "./client/copy.js";
 import { initRenderer } from "./client/renderer.js";
 import { createView, rideOf } from "./client/view.js";
@@ -25,6 +25,15 @@ import { buildFrame } from "./client/frame.js";
 import { createHands } from "./client/hands.js";
 
 const $ = (id) => document.getElementById(id);
+
+function nearestVehicle(life, view) {
+  let best = null;
+  for (const v of life?.vehicles || []) {
+    const d = Math.hypot(v.pos[0] - view.x, v.pos[2] - view.z);
+    if (d <= VEHICLE_REACH && (!best || d < best.d)) best = { ...v, d };
+  }
+  return best;
+}
 
 export async function bootWorld() {
   const dom = {
@@ -87,6 +96,10 @@ export async function bootWorld() {
     getLife: () => life,
     getCopy: () => copyFor(chrome.lang),
     getLang: () => chrome.lang,
+    // Back to the game: take the mouse again (the key or click that closed it is the gesture).
+    onClose: () => {
+      if (!isTouch && chrome.started && !chrome.paused) dom.canvas.requestPointerLock?.()?.catch?.(() => {});
+    },
   });
   const releasePointer = () => {
     if (document.pointerLockElement === dom.canvas) document.exitPointerLock?.();
@@ -118,7 +131,7 @@ export async function bootWorld() {
     }
   }
   function onAction(id) {
-    if (id === "escape") return dialogue.open && dialogue.close();
+    if (id === "escape") return dialogue.open && dialogue.close(true);
     if (id === "enter") return dialogue.open && dialogue.advance();
     if (dialogue.open) {
       if (id === "interact") dialogue.advance();
@@ -138,7 +151,9 @@ export async function bootWorld() {
         if (life && !life.player.hand && !life.player.collar) {
           if (life.player.bike) return act({ verb: "bike" });
           if (life.player.cart) return act({ verb: "cart" });
-          if (focus?.id?.startsWith("vehicle-")) return interact(focus);
+          // Near a bike or the cart: F takes it, wherever you happen to be looking.
+          const v = nearestVehicle(life, view);
+          if (v) return act({ verb: v.kind, target: v.id });
         }
         throwFrom = performance.now();
         return;
@@ -379,7 +394,7 @@ export async function bootWorld() {
       lastTick = snap.tick;
       life = snap.life;
       Object.assign(state, life.world, { bus: life.bus, duck: life.duck, board: life.board, cafeOpen: life.cafeOpen });
-      view.follow(snap.player, life.player.seated, dt, reducedMotion, rideOf(life));
+      view.follow(snap.player, life.player.seated, dt, reducedMotion, rideOf(life), Math.abs(input.move().right) > 0.1, life.player.face);
       view.bodyFx = life.player.body || view.bodyFx;
       document.body.classList.toggle("dazed", Boolean(life.player.body?.dazed));
       const events = sim.drainEvents();
@@ -447,6 +462,7 @@ export async function bootWorld() {
       staticLayer,
       talkingTo: dialogue.talkingTo,
       splashes: splashes.filter((s) => s.until > performance.now()),
+      focus,
       hands,
       now: nowS(),
       charge: throwFrom === null ? 0 : (performance.now() - throwFrom) / 1000,

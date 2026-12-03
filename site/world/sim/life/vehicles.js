@@ -5,7 +5,7 @@
 //
 // The handcart: grab the handle and push; boxes (or a person) in it ride along.
 
-import { REACH } from "../town.js";
+import { VEHICLE_REACH } from "../town.js";
 
 export const BIKES = [
   // On the pavements (not the road: Route 7 would sweep them away).
@@ -16,6 +16,8 @@ export const CARTS = [{ id: "cart-1", at: [3.5, -6.0], yaw: Math.PI / 2 }]; // b
 
 const CRASH_SPEED = 4.0; // m/s lost in one tick that throws you off
 const TIP = 1.0; // rad of roll at which you can't keep it up
+const LOOK_STEER = 1.4; // steer per radian between where you look and where the bike points
+const CART_HOLD = 1.5; // m from you to the cart's centre while you push (its handle is at your hands)
 
 export function installVehicles(L) {
   const { sim, physics } = L;
@@ -62,13 +64,16 @@ export function installVehicles(L) {
   };
 
   // The nearest bike or cart within reach (for the action bar and E).
-  L.nearVehicle = () => {
+  // (`id`: that one, if it's in reach; otherwise the nearest of `kind`.)
+  L.nearVehicle = (kind = null, id = null) => {
     const p = L.playerPos();
     let best = null;
-    for (const id of physics.vehicleIds()) {
-      const s = physics.vehicleState(id);
+    for (const vid of physics.vehicleIds()) {
+      const k = vid.startsWith("cart") ? "cart" : "bike";
+      if ((kind && k !== kind) || (id && vid !== id)) continue;
+      const s = physics.vehicleState(vid);
       const d = Math.hypot(s.pos[0] - p.x, s.pos[2] - p.z);
-      if (d < REACH + 0.5 && (!best || d < best.d)) best = { id, d, kind: id.startsWith("cart") ? "cart" : "bike" };
+      if (d < VEHICLE_REACH + 0.1 && (!best || d < best.d)) best = { id: vid, d, kind: k };
     }
     return best;
   };
@@ -76,8 +81,10 @@ export function installVehicles(L) {
   L.mountBike = (id) => {
     if (L.player.bike) return L.dismount();
     if (L.player.hand) return L.fail("handsFull");
-    const v = L.nearVehicle();
-    if (!v || v.kind !== "bike" || (id && v.id !== id)) return L.fail("tooFar");
+    if (L.player.cart) L.grabCart();
+    const v = L.nearVehicle("bike", id);
+    if (!v) return L.fail("tooFar");
+    L.standUp?.(); // off the bench first
     L.player.bike = { id: v.id, lastSpeed: 0 };
     physics.vehicleRidden(v.id, true);
   };
@@ -96,16 +103,23 @@ export function installVehicles(L) {
     physics.teleportPlayer(s.pos[0] - Math.cos(yaw) * side, Math.max(0.05, s.pos[1] - 0.6), s.pos[2] + Math.sin(yaw) * side);
   };
 
-  L.grabCart = () => {
+  L.grabCart = (id = null) => {
     if (L.player.cart) {
       physics.cartBrake(L.player.cart, true);
       L.player.cart = null;
       return;
     }
     if (L.player.hand) return L.fail("handsFull");
-    const v = L.nearVehicle();
-    if (!v || v.kind !== "cart") return L.fail("tooFar");
+    const v = L.nearVehicle("cart", id);
+    if (!v) return L.fail("tooFar");
+    L.standUp?.();
+    // You step round to the handle (wherever you grabbed it from), facing the way it points.
+    const s = physics.vehicleState(v.id);
+    const yaw = yawOf(s.quat);
+    physics.teleportPlayer(s.pos[0] - Math.sin(yaw) * CART_HOLD, Math.max(0.05, L.playerPos().y), s.pos[2] - Math.cos(yaw) * CART_HOLD);
     L.player.cart = v.id;
+    L.player.cartSnag = 0;
+    L.player.face = { yaw, pitch: -0.38, tick: sim.tick }; // the page turns your view to match
     physics.cartBrake(v.id, false);
   };
 
@@ -115,15 +129,21 @@ export function installVehicles(L) {
       const p = L.playerPos();
       const s = physics.vehicleState(L.player.cart);
       const yaw = sim.input.yaw;
-      const tx = p.x + Math.sin(yaw) * 1.05;
-      const tz = p.z + Math.cos(yaw) * 1.05;
+      const tx = p.x + Math.sin(yaw) * CART_HOLD;
+      const tz = p.z + Math.cos(yaw) * CART_HOLD;
       const dx = tx - s.pos[0];
       const dz = tz - s.pos[2];
-      if (Math.hypot(dx, dz) > 1.4) {
+      // Snagged (stuck on something while you walk on) for a moment: you let go.
+      L.player.cartSnag = Math.hypot(dx, dz) > 1.2 ? (L.player.cartSnag || 0) + 1 : 0;
+      if (L.player.cartSnag > 20) {
         physics.cartBrake(L.player.cart, true);
-        L.player.cart = null; // snagged: you let go
+        L.player.cart = null;
         L.fail("lostGrip");
-      } else physics.vehicleDrive(L.player.cart, [dx * 8, 0, dz * 8], yaw);
+      } else {
+        // Keep pace with you (your own velocity) and close any gap.
+        const ps = physics.playerState();
+        physics.vehicleDrive(L.player.cart, [(ps.vx || 0) + dx * 8, 0, (ps.vz || 0) + dz * 8], yaw);
+      }
     }
 
     const r = L.player.bike;
@@ -131,11 +151,18 @@ export function installVehicles(L) {
     const inp = sim.input;
     const pedal = inp.frozen ? 0 : Math.max(0, inp.forward) * (inp.sprint ? 1 : 0.7);
     const brake = inp.frozen ? 0 : Math.max(0, -inp.forward);
-    const steer = inp.frozen ? 0 : inp.right;
-    physics.vehicleInput(r.id, pedal, steer, brake, pedal === 0 && brake === 0 ? 0.3 : 0);
     const s = physics.vehicleState(r.id);
     const speed = Math.hypot(s.vel[0], s.vel[2]);
     const yaw = yawOf(s.quat);
+    // A/D steer directly; otherwise the bike heads where you're looking (gently, and not when
+    // you look far behind you — that's a glance over your shoulder, not a U-turn).
+    let steer = inp.right;
+    if (Math.abs(steer) < 0.1) {
+      const off = Math.atan2(Math.sin(inp.yaw - yaw), Math.cos(inp.yaw - yaw));
+      steer = Math.abs(off) > 2.0 ? 0 : Math.max(-1, Math.min(1, -off * LOOK_STEER));
+    }
+    if (inp.frozen) steer = 0;
+    physics.vehicleInput(r.id, pedal, steer, brake, pedal === 0 && brake === 0 ? 0.3 : 0);
 
     // Ran into someone: they take the blow (and a hard one throws you too).
     if (speed > 2) {
