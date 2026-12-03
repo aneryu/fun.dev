@@ -145,6 +145,18 @@ export function installVehicles(L) {
         // Keep pace with you (your own velocity) and close any gap.
         const ps = physics.playerState();
         physics.vehicleDrive(L.player.cart, [(ps.vx || 0) + dx * 8, 0, (ps.vz || 0) + dz * 8], yaw);
+        // Pushed into someone's shins: they stumble out of the way (and tell you about it).
+        const cs = Math.hypot(s.vel[0], s.vel[2]);
+        if (cs > 0.6) {
+          const fx = s.pos[0] + Math.sin(yaw) * 0.8;
+          const fz = s.pos[2] + Math.cos(yaw) * 0.8;
+          for (const a of L.agents.values()) {
+            if (a.mode === "hidden" || Math.hypot(a.x - fx, a.z - fz) > 0.6 || (hitCooldown.get(a.id) || 0) > sim.tick) continue;
+            hitCooldown.set(a.id, sim.tick + 60);
+            L.bodyImpulse(a, [s.vel[0] * 30 + Math.sin(yaw) * 20, 10, s.vel[2] * 30 + Math.cos(yaw) * 20], "pelvis");
+            L.say(a.id, "pushed");
+          }
+        }
       }
     }
 
@@ -169,7 +181,7 @@ export function installVehicles(L) {
       // corner), turning a little the way you steer.
       physics.vehicleInput(r.id, 0, steer, 0, 0);
       physics.vehicleDrive(r.id, [-Math.sin(yaw) * 1.2, 0, -Math.cos(yaw) * 1.2], yaw + steer * 0.35, 2);
-    } else physics.vehicleInput(r.id, pedal, steer, brake, pedal === 0 && brake === 0 ? 0.3 : 0);
+    } else physics.vehicleInput(r.id, pedal, steer, pedal === 0 && brake === 0 ? 0.12 : brake, 0); // coasting: rolling resistance
     // Pedalling against something that won't give: tell them how to get out.
     r.pushing = pedal > 0 && speed < 0.25 ? (r.pushing || 0) + 1 : 0;
     if (r.pushing === 90) L.fail("bikeStuck");

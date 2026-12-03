@@ -13,7 +13,7 @@ const DOOR_H = 2.25;
 export const homeZone = {
   id: "home",
   name: { zh: "你的小屋", en: "Your Room" },
-  bounds: [-11, -1, -11, -1],
+  bounds: [HOME_BOUNDS.x0, HOME_BOUNDS.x1, HOME_BOUNDS.z0, HOME_BOUNDS.z1],
 
   colliders(state) {
     const { x0, x1, z0, z1, h, t } = HOME_BOUNDS;

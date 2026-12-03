@@ -701,6 +701,17 @@ body {
   animation: lead-in 0.35s ease-out;
 }
 
+/* Phones (landscape is short): a smaller note that leaves the view open. */
+@media (max-height: 500px) {
+  .lead-note {
+    top: calc(max(10px, env(safe-area-inset-top)) + 34px);
+    max-width: min(340px, 46vw);
+    padding: 5px 9px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+
 .lead-note.calm {
   animation: none;
 }

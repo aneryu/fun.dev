@@ -83,7 +83,12 @@ export function installHands(L) {
     // Snagged on something (or yanked away): you lose your grip.
     // (Not while it's still coming up off the floor; and only if it stays snagged a moment.)
     g.snag = dist > (g.cls === "heavy" ? 1.6 : 0.9) && sim.tick > g.lift ? g.snag + 1 : 0;
-    if (g.snag > 8) {
+    if (g.snag > 8 && g.cls === "light") {
+      // Small things you just hold tighter: back into your hand.
+      physics.setPosition(g.id, t);
+      physics.setVelocity(g.id, [0, 0, 0]);
+      g.snag = 0;
+    } else if (g.snag > 8) {
       L.ungrip();
       L.fail("lostGrip");
       return;

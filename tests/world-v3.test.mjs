@@ -453,3 +453,24 @@ test("every row house: E at the open doorway takes you in", async () => {
     assert.equal(houseAt(p.x, p.z)?.id, b.id, `inside ${b.id}`);
   }
 });
+
+test("small story things never slip out of your hand (the envelope stays held)", async () => {
+  const { sim, L, ticks, until } = await day();
+  until(10.6); // Zip has dropped the envelope by the swan lamp
+  const at = sim.physics.bodyPosition("envelope");
+  sim.physics.teleportPlayer(at[0], 0.05, at[2] - 0.8);
+  sim.input.yaw = 0;
+  sim.input.pitch = -1.1; // looking down at it
+  ticks(3);
+  L.act({ verb: "pickup", target: "envelope" });
+  assert.equal(L.items.get("envelope").holder, "player");
+  // Turn about, walk into the lamp post and away, look up and down.
+  sim.input.forward = 1;
+  for (const [yaw, pitch] of [[0, -1.1], [Math.PI, 0.5], [Math.PI / 2, -0.9], [-Math.PI / 2, 0]]) {
+    sim.input.yaw = yaw;
+    sim.input.pitch = pitch;
+    ticks(45);
+  }
+  sim.input.forward = 0;
+  assert.equal(L.items.get("envelope").holder, "player", "still in your hand");
+});

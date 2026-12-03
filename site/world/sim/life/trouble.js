@@ -56,7 +56,7 @@ export function installTrouble(L) {
     const g = gu();
     const p = L.playerPos();
     const byDist = ENTRIES.map((e) => ({ e, d: Math.hypot(e[0] - p.x, e[1] - p.z) })).sort((a, b) => a.d - b.d);
-    const from = (byDist.find((x) => x.d >= 16) || byDist[byDist.length - 1]).e;
+    const from = (byDist.find((x) => x.d >= 22) || byDist[byDist.length - 1]).e; // a real head start
     g.onBus = false;
     g.mode = "stand";
     g.x = from[0];
@@ -64,7 +64,7 @@ export function installTrouble(L) {
     g.y = 0;
     g.yaw = Math.atan2(p.x - from[0], p.z - from[1]);
     g.goal = { activity: "chase", at: [p.x, p.z], run: true };
-    g.chase = { lastKnown: [p.x, p.z], lostAt: sim.tick, repath: 0 };
+    g.chase = { lastKnown: [p.x, p.z], lostAt: sim.tick, repath: 0, since: sim.tick };
     L.events.push({ type: "sound", name: "whistle", at: [g.x, g.z] });
     L.say("patrol", "patrolComing", { range: 40 });
   }
@@ -164,7 +164,8 @@ export function installTrouble(L) {
         g.chase.lostAt = sim.tick;
         g.chase.repath = 0;
       }
-      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0) return collar();
+      // (Not in his first few seconds out: you always get a moment to run.)
+      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0 && sim.tick - g.chase.since > 60 * 5) return collar();
       if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || t.level < 2) {
         // Lost you for 20 town-minutes (or you've cooled down): he gives up.
         L.say("patrol", "patrolGivesUp", { range: 20 });

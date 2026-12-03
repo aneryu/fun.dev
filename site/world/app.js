@@ -321,7 +321,11 @@ export async function bootWorld() {
     pageTurnEl.hidden = false;
     pageTurning = true;
     // The first time round, say what just happened (it's a loop, not a lost save).
-    if (day === 2) setTimeout(() => hud.toast(c.loopNote, 6000), 1800);
+    {
+      const n = life?.play.keepsakes.length || 0;
+      const total = Object.keys(KEEPSAKES).length;
+      setTimeout(() => hud.toast(day === 2 ? c.loopNote(n, total) : c.keepsakeCount(n, total), day === 2 ? 6000 : 3000), 1800);
+    }
     dialogue.close();
     dialogue.newDay();
     Object.assign(view, { yaw: Math.PI, pitch: -0.05 });

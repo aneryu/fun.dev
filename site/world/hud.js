@@ -133,7 +133,7 @@ export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, 
 
       // Coins: only once you have some; bump when they change.
       if (coins !== lastCoins) {
-        coinEl.hidden = !coins;
+        coinEl.hidden = coins === undefined || coins === null;
         coinEl.textContent = `● ${coins}`;
         if (lastCoins !== null && coins > lastCoins) {
           coinEl.classList.remove("bump");

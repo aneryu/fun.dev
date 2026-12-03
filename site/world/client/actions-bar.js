@@ -20,8 +20,9 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
       // Only what reaches from here (sim/life/combat.js: collar REACH, shove +0.2, kick +0.35).
       const d = focus.dist ?? 0;
       if (hand && d <= REACH + 0.25) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
-      if (d <= REACH + 0.2) out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
-      if (d <= REACH + 0.35) out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
+      // (Phones keep one fixed shove/kick button below instead, so nothing jumps about.)
+      if (!touch && d <= REACH + 0.2) out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
+      if (!touch && d <= REACH + 0.35) out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
       if (!hand && d <= REACH) out.push({ id: "collar", key: "C", label: a.collar });
     } else if (focus.kind === "seat") {
       if (!seated) out.push({ id: "interact", key: "E", label: focus.label[lang] || focus.label.zh });
@@ -42,7 +43,7 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
   }
   if (touch && !seated) {
     // Phones: a fight button that's always there (tap: shove, hold: kick), like a pad's attack button.
-    if (!(focus?.kind === "agent")) out.push({ id: "strike", key: "", label: a.strike, hold: "strike" });
+    out.push({ id: "strike", key: "", label: a.strike, hold: "strike" });
     out.push({ id: "block", key: copy.keys.rmb, label: a.block, hold: "block" });
   }
   // Keepsake abilities are always at hand once you have them.
