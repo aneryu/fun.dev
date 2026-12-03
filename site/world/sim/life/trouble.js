@@ -8,6 +8,7 @@
 import { findPath } from "../nav.js";
 
 const LEVELS = [1, 3, 6];
+const GROUNDED_HOURS = 0.5; // shut in at home for half a town-hour (≈22 s), then let out
 const PATROL_RUN = 5.2; // m/s: you outrun him sprinting (6.6), not walking (4.2)
 const PATROL_POST = [33.0, 6.5]; // east end of Main Street
 // Where he can come into town from: both ends of Main Street, the park path, the terrace steps.
@@ -42,6 +43,7 @@ export function installTrouble(L) {
     for (const a of witnesses) {
       a.lookAt = "player";
       a.lookUntil = sim.tick + 180;
+      if (kind !== "noise") a.sawOffenceAt = sim.tick; // they'll bring it up if you talk to them
     }
     return true;
   };
@@ -100,6 +102,7 @@ export function installTrouble(L) {
     L.trouble.holding = 0;
     L.trouble.points = 0;
     L.trouble.grounded = true;
+    L.trouble.groundedUntil = L.hour() + GROUNDED_HOURS;
     L.trouble.caughtAt = sim.tick;
     L.say("patrol", "patrolCaught", { range: 40 });
     // Walked home: you're placed inside and the door is locked behind you.
@@ -120,6 +123,12 @@ export function installTrouble(L) {
 
   L.troubleThink = () => {
     const t = L.trouble;
+    if (t.grounded && L.hour() >= t.groundedUntil) {
+      // Time served: the door's unlocked (a note under it: "Behave. — Gu").
+      t.grounded = false;
+      sim.state.homeDoorLocked = false;
+      L.events.push({ type: "notice", key: "released" });
+    }
     if (t.holding) {
       if (sim.tick >= t.holding) caught();
       return;

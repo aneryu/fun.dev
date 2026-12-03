@@ -86,6 +86,9 @@ test("trouble: seen shoves add up, bring Patrol Gu, and he catches you if you ju
   assert.ok(p.x < -2 && p.x > -10 && p.z < -2 && p.z > -10, "at home");
   L.act({ verb: "door" });
   assert.equal(sim.state.homeDoorOpen, false, "the door stays locked");
+  // Half a town-hour later it's unlocked again.
+  until(sim.hour() + 0.55);
+  assert.equal(sim.state.homeDoorLocked, false, "let out");
 });
 
 test("water balloons: fill at the tap, hit Sunny, she throws one back", async () => {

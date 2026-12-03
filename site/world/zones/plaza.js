@@ -87,9 +87,10 @@ export const plazaZone = {
               id: "cafe-croissant",
               kind: "act",
               // From the customer's side of the counter (sim/life/actions.js atCounter()).
-              from: { x0: CAFE_COUNTER.serve[0] - 0.6, x1: CAFE_COUNTER.serve[0] + 0.75, z0: CAFE_COUNTER.serve[1] - 0.75, z1: CAFE_COUNTER.serve[1] + 0.75 },
+              near: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
               pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] - 0.35],
-              radius: 1.9,
+              radius: 2.4,
+              size: 0.45,
               label: { zh: "拿一个羊角面包（米洛请客）", en: "Take a croissant (Milo's treat)" },
               onInteract(ctx) {
                 ctx.act?.({ verb: "croissant" });
@@ -99,7 +100,7 @@ export const plazaZone = {
               // From anywhere else: where to stand to be served.
               id: "cafe-order-here",
               kind: "act",
-              notFrom: { x0: CAFE_COUNTER.serve[0] - 0.6, x1: CAFE_COUNTER.serve[0] + 0.75, z0: CAFE_COUNTER.serve[1] - 0.75, z1: CAFE_COUNTER.serve[1] + 0.75 },
+              notNear: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
               pos: [CAFE_COUNTER.at[0], CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1]],
               radius: 2.6,
               size: 0.6,
@@ -110,9 +111,10 @@ export const plazaZone = {
               id: "cafe-coffee",
               kind: "act",
               // From the customer's side of the counter (sim/life/actions.js atCounter()).
-              from: { x0: CAFE_COUNTER.serve[0] - 0.6, x1: CAFE_COUNTER.serve[0] + 0.75, z0: CAFE_COUNTER.serve[1] - 0.75, z1: CAFE_COUNTER.serve[1] + 0.75 },
+              near: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
               pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] + 0.35],
-              radius: 1.9,
+              radius: 2.4,
+              size: 0.45,
               label: { zh: "买一杯美式（3 小镇币）", en: "Buy an Americano (3 coins)" },
               onInteract(ctx) {
                 ctx.act?.({ verb: "buyCoffee" });

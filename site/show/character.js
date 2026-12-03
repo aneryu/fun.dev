@@ -1122,6 +1122,14 @@ function drawBackGear(d, h, recipe) {
   }
 }
 
+// The body's own "up" (pelvis → chest): world up when standing, along the ground when lying.
+function bodyUp(h) {
+  const j = h.joints;
+  if (!j.chest || !j.pelvis) return UP;
+  const v = sub(j.chest, j.pelvis);
+  return Math.hypot(v[0], v[1], v[2]) > 1e-3 ? normalize(v) : UP;
+}
+
 function drawHeldProp(d, h, recipe) {
   const prop = recipe.gear.prop;
   if (!prop || prop === "none") return;
@@ -1188,11 +1196,14 @@ function drawHeldProp(d, h, recipe) {
     d.poly(lens.slice(0, 16), colorOf("cream"));
     d.stroke(lens, { width: 0.85 });
   } else if (prop === "staff") {
+    // Along the body (pelvis → chest), so it goes down with them when they fall.
+    const up = bodyUp(h);
     const grip = add(hand, add(scale(forward, 0.08), scale(right, -0.06)));
-    const bot = [grip[0], Math.max(0.02, grip[1] - 0.75), grip[2]];
-    const top = [grip[0], grip[1] + 0.78, grip[2]];
+    const bot = addScaled(grip, up, -0.75);
+    bot[1] = Math.max(0.02, bot[1]);
+    const top = addScaled(grip, up, 0.78);
     d.tube(bot, 0.018, top, 0.022, { fill: colorOf("brown"), caps: [true, true], rings: [false, false] }, { width: 0.75 });
-    d.ball([top[0], top[1] + 0.06, top[2]], 0.062, { fill: colorOf("yellow") }, { width: 0.75 });
+    d.ball(addScaled(top, up, 0.06), 0.062, { fill: colorOf("yellow") }, { width: 0.75 });
   } else if (prop === "spyglass") {
     const p0 = add(handR, add(scale(forward, 0.02), scale(right, 0.03)));
     const p1 = add(handR, add(scale(forward, 0.24), add(scale(right, 0.03), [0, 0.08, 0])));

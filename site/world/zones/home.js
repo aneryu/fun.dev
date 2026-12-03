@@ -71,6 +71,7 @@ export const homeZone = {
         pos: [-6.0, 1.25, -2.0],
         radius: 2.8,
         reach: 1.85, // sim/life/actions.js door(): REACH + 0.6 from the doorway
+        size: 0.9, // the whole doorway (someone standing in it doesn't steal E)
         label: state.homeDoorOpen
           ? { zh: "关上门", en: "Close door" }
           : { zh: "推开门出去", en: "Open door" },

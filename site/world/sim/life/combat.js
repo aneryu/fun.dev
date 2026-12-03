@@ -124,7 +124,12 @@ export function installCombat(L) {
     const a = L.agent(c.id);
     const { fx, fz } = ahead(0);
     L.player.collar = null;
-    if (a) struck(a, [fx * 240, 45, fz * 240]); // hard enough to put anyone down
+    if (a) {
+      // A proper heave: off their feet and a couple of metres, tumbling (torso and legs pushed
+      // opposite ways so they rotate).
+      struck(a, [fx * 430, 160, fz * 430]);
+      L.bodyImpulse(a, [-fx * 60, 0, -fz * 60], "pelvis");
+    }
     return true;
   };
 
@@ -139,6 +144,7 @@ export function installCombat(L) {
       if (!a || !e || sim.tick > c.until) {
         L.player.collar = null;
         if (a) L.say(a.id, "wriggleFree");
+        L.fail("slipped");
       } else {
         const { fx, fz } = ahead(0);
         const tx = p.x + fx * 0.7;

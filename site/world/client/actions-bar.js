@@ -33,8 +33,18 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
     out.push({ id: "drop", key: "Q", label: a.drop });
     out.push({ id: "throw", key: "F", label: a.throw, hold: "throw" });
   }
-  if (collar) out.push({ id: "throw", key: "F", label: a.throwPerson, hold: "throw" });
-  if (touch && !seated) out.push({ id: "block", key: copy.keys.rmb, label: a.block, hold: "block" });
+  if (collar) {
+    // You have someone by the collar: let go or throw (nothing else competes).
+    return [
+      { id: "collar", key: "C", label: a.letGoPerson },
+      { id: "throw", key: "F", label: a.throwPerson, hold: "throw" },
+    ];
+  }
+  if (touch && !seated) {
+    // Phones: a fight button that's always there (tap: shove, hold: kick), like a pad's attack button.
+    if (!(focus?.kind === "agent")) out.push({ id: "strike", key: "", label: a.strike, hold: "strike" });
+    out.push({ id: "block", key: copy.keys.rmb, label: a.block, hold: "block" });
+  }
   // Keepsake abilities are always at hand once you have them.
   if (!seated && keepsakes.includes("brush")) out.push({ id: "doodle", key: "B", label: a.doodle });
   if (keepsakes.includes("harmonica")) out.push({ id: "harmonica", key: "H", label: a.harmonica });
@@ -69,13 +79,13 @@ export function createActionBar({ el, isTouch, onAction }) {
             e.preventDefault();
             e.stopPropagation();
             btn.classList.add("charging");
-            onAction(`${act.hold}Start`);
+            onAction(act.hold === "strike" ? "attackStart" : `${act.hold}Start`);
           });
           for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
             btn.addEventListener(ev, () => {
               if (!btn.classList.contains("charging")) return;
               btn.classList.remove("charging");
-              onAction(act.hold === "attack" ? "kickEnd" : `${act.hold}End`);
+              onAction(act.hold === "attack" ? "kickEnd" : act.hold === "strike" ? "attackEnd" : `${act.hold}End`);
             });
           }
         } else {

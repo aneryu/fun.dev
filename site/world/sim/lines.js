@@ -92,6 +92,8 @@ export const LINES = {
   floored: L("「你把我撞倒了！我记住你了。」", "\"You knocked me flat! I'll remember that.\"", { emote: "💢" }),
   flooredGrudge: L("「离我远点。」", "\"Stay away from me.\"", { emote: "💢" }),
   // Onlookers who come over to see.
+  sawYou: L("「刚才那下，我可都看见了。你最好消停点。」", "\"I saw what you did just now. You'd better calm down.\"", { emote: "💢" }),
+  sawYouTimid: L("「别、别过来……刚才那个是你吧？」", "\"D-don't come closer… that was you just now, wasn't it?\"", { emote: "!" }),
   calledOver: L("「叫我吗？什么事？」", "\"You called? What is it?\"", { emote: "?" }),
   gawk1: L("「天哪，没事吧？」", "\"Oh my — are you all right?\"", { emote: "!" }),
   gawk2: L("「打人了！打人了！」", "\"They hit someone!\"", { emote: "!" }),

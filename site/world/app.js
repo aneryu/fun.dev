@@ -317,9 +317,13 @@ export async function bootWorld() {
   sim.onNewDay = (day) => {
     const c = copyFor(chrome.lang);
     $("page-turn-text").textContent = c.day(day);
+    pageTurnEl.classList.remove("note");
     pageTurnEl.hidden = false;
     pageTurning = true;
+    // The first time round, say what just happened (it's a loop, not a lost save).
+    if (day === 2) setTimeout(() => hud.toast(c.loopNote, 6000), 1800);
     dialogue.close();
+    dialogue.newDay();
     Object.assign(view, { yaw: Math.PI, pitch: -0.05 });
     setTimeout(() => {
       pageTurnEl.hidden = true;
@@ -418,14 +422,18 @@ export async function bootWorld() {
             // He has you by the arm; then a card over the walk home (the cut to your room).
             setTimeout(() => {
               $("page-turn-text").textContent = c.caught;
+              pageTurnEl.classList.add("note");
               pageTurnEl.hidden = false;
               setTimeout(() => {
                 pageTurnEl.hidden = true;
-              }, 2600);
-            }, 1500);
+                pageTurnEl.classList.remove("note");
+              }, 4200);
+            }, 600);
           }
           if (e.type === "patrolGaveUp") hud.toast(c.patrolGaveUp, 3500);
           if (e.type === "dazed") hud.toast(c.dazed, 3500);
+          if (e.type === "notice") hud.toast(c.notice[e.key] || e.key, 3500);
+          if (e.type === "sound" && e.name === "shout") hud.toast(c.youShout, 1500);
           if (e.type === "impact") view.shake = { at: performance.now(), amp: e.hard ? 1 : 0.45 };
         }
         dialogue.onEvents(events);
@@ -439,7 +447,7 @@ export async function bootWorld() {
       }
       const guFar = life.trouble.guDist;
       hud.trouble(life.trouble.level, life.trouble.chased, guFar !== null && guFar !== undefined ? c.guComing(Math.max(1, Math.round(guFar / 5) * 5)) : c.trouble[life.trouble.level]);
-      leads.update(life, snap.hour, sim.days, performance.now(), (id) => c.leads[id], chrome.started && !pageTurning);
+      leads.update(life, snap.hour, sim.days, performance.now(), (id) => (isTouch && c.leadsTouch[id]) || c.leads[id], chrome.started && !pageTurning);
       wetEl.hidden = !life.play.wet;
       if (life.play.riding) hud.toast(c.riding, 600);
     }

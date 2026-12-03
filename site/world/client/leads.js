@@ -3,7 +3,16 @@
 // journal — it never lists, never remembers, and it's always something you could do *now*.
 // The windows follow docs/town-day-script.md §6.
 
+// Carrying something that matters: where it goes next.
+const carrying = (l, kind) => l.player.hand?.kind === kind || l.player.pockets.some((p) => p?.kind === kind);
+
 const LEADS = [
+  // Holding a story thing: who wants it (these come first — you're in the middle of something).
+  { id: "haveEnvelope", when: (h, l) => carrying(l, "envelope") && !l.flags.B },
+  { id: "havePencil", when: (h, l) => carrying(l, "pencil") },
+  { id: "haveKeys", when: (h, l) => carrying(l, "keys") && !l.flags.D },
+  { id: "haveCoffee", when: (h, l) => carrying(l, "coffee") && !l.flags.A },
+  { id: "haveBread", when: (h, l) => (carrying(l, "croissant") || carrying(l, "breadBag")) && !l.flags.C && h < 14.5 },
   // The first thing: your bike's outside the door.
   { id: "bike", when: (h, l, s) => !s.rode },
   { id: "A", when: (h, l) => !l.flags.A && h >= 7 && h < 9.65 },

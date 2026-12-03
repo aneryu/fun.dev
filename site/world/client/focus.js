@@ -60,6 +60,11 @@ export function pickFocus(view, interactables, minDot, prev = null) {
     if (f && !(view.x > f.x0 && view.x < f.x1 && view.z > f.z0 && view.z < f.z1)) continue;
     const nf = item.notFrom; // the "come round to the other side" stand-in
     if (nf && view.x > nf.x0 && view.x < nf.x1 && view.z > nf.z0 && view.z < nf.z1) continue;
+    // `near` / `notNear`: [x, z, r] — within / beyond r of a spot (where the sim serves you).
+    const nr = item.near;
+    if (nr && Math.hypot(view.x - nr[0], view.z - nr[1]) > nr[2]) continue;
+    const nn = item.notNear;
+    if (nn && Math.hypot(view.x - nn[0], view.z - nn[1]) <= nn[2]) continue;
     if (item.reach && Math.hypot(item.pos[0] - view.x, item.pos[2] - view.z) > item.reach) continue;
     const dx = item.pos[0] - view.x;
     const dy = item.pos[1] - eyeY;

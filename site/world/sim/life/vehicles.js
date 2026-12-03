@@ -6,6 +6,7 @@
 // The handcart: grab the handle and push; boxes (or a person) in it ride along.
 
 import { VEHICLE_REACH } from "../town.js";
+import { POND, inPond } from "../water.js";
 
 export const BIKES = [
   // On the pavements (not the road: Route 7 would sweep them away).
@@ -17,6 +18,7 @@ export const CARTS = [{ id: "cart-1", at: [3.5, -6.0], yaw: Math.PI / 2 }]; // b
 const CRASH_SPEED = 4.0; // m/s lost in one tick that throws you off
 const TIP = 1.0; // rad of roll at which you can't keep it up
 const LOOK_STEER = 1.4; // steer per radian between where you look and where the bike points
+const WADE_TOO_DEEP = 0.71 - 0.3; // bike centre height when the wheels are 30 cm under
 const CART_HOLD = 1.5; // m from you to the cart's centre while you push (its handle is at your hands)
 
 export function installVehicles(L) {
@@ -134,8 +136,8 @@ export function installVehicles(L) {
       const dx = tx - s.pos[0];
       const dz = tz - s.pos[2];
       // Snagged (stuck on something while you walk on) for a moment: you let go.
-      L.player.cartSnag = Math.hypot(dx, dz) > 1.2 ? (L.player.cartSnag || 0) + 1 : 0;
-      if (L.player.cartSnag > 20) {
+      L.player.cartSnag = Math.hypot(dx, dz) > 1.6 ? (L.player.cartSnag || 0) + 1 : 0;
+      if (L.player.cartSnag > 40) {
         physics.cartBrake(L.player.cart, true);
         L.player.cart = null;
         L.fail("lostGrip");
@@ -185,6 +187,14 @@ export function installVehicles(L) {
         L.events.push({ type: "impact", hard: speed > 3 });
         if (speed > CRASH_SPEED) r.lastSpeed = 99; // over the bars, below
       }
+    }
+    // Into the deep part of the pond: wheels bog down, over you go (with a splash).
+    if (inPond(s.pos[0], s.pos[2]) && s.pos[1] < WADE_TOO_DEEP) {
+      L.dismount(true);
+      L.events.push({ type: "splash", at: [s.pos[0], POND.surface + 0.1, s.pos[2]] });
+      L.hitPlayer([Math.sin(yaw) * 60, Math.cos(yaw) * 60], { from: null });
+      L.fail("bikeInPond");
+      return;
     }
     // Crash: a sudden stop, or it went over.
     const roll = rollOf(s.quat);

@@ -60,7 +60,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       optionsEl.appendChild(btn);
     };
     const lp = getLife()?.player;
-    if (!current.chatDone) option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
+    if (!chatted.has(current.agentId)) option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
     if (lp?.hand) option(c.actions.give(itemName(lp.hand.kind, lang)), "give", () => act({ verb: "give", target: current.agentId }));
     for (const t of lp?.topics || []) {
       const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
@@ -71,6 +71,9 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
   }
 
   // `quiet`: closed with Esc (you wanted the mouse back) — otherwise play resumes (onClose).
+  // People who've said all they have to say today (no more "chat a bit more").
+  const chatted = new Set();
+
   // Desktop: the button also answers to E.
   const keyHint = () => (window.matchMedia?.("(pointer: coarse)")?.matches ? "" : " (E)");
 
@@ -107,6 +110,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       } else close();
     },
     close,
+    newDay: () => chatted.clear(),
     // Keyboard: the n-th option (1-based).
     choose(n) {
       const btn = optionsEl.querySelectorAll("button")[n - 1];
@@ -120,7 +124,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       for (const e of events) {
         if (e.agent === current.agentId && (e.type === "reply" || e.type === "bubble")) {
           current.text = { zh: e.zh, en: e.en };
-          if (e.key === "chatDone") current.chatDone = true;
+          if (e.key === "chatDone") chatted.add(current.agentId);
           changed = true;
         }
       }

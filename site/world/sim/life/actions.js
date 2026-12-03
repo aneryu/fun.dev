@@ -109,6 +109,8 @@ export function installActions(L) {
     if (!talkable(a)) return;
     L.engage(a);
     const hour = L.hour();
+    // Saw you make trouble in the last couple of minutes: that comes first.
+    if (sim.tick - (a.sawOffenceAt ?? -1e9) < 60 * 120) return reply(a.id, a.id === "timid" ? "sawYouTimid" : "sawYou");
     const key = `talk:${a.id}:${hour < 12 ? "am" : hour < 18 ? "pm" : "night"}`;
     reply(a.id, LINES[key] ? key : `talk:${a.id}`);
   }
@@ -200,7 +202,9 @@ export function installActions(L) {
     sim.state.sculptureBoost = (sim.state.sculptureBoost || 0) + 4.5;
     const pencil = L.items.get("pencil");
     if (pencil && pencil.holder === "sculpture") {
-      L.dropItem(pencil, [11.0, 2.6, -7.6], [-0.8, 0.5, 0.6]);
+      // Out of the vane slot, off the plinth's north edge onto the paving (not onto the plinth).
+      L.dropItem(pencil, [11.0, 1.6, -6.95], [-0.3, 0.8, 1.4]);
+      L.events.push({ type: "notice", key: "somethingFell" });
       const holmes = L.agent("detective-holmes");
       if (L.canSee(holmes, 11.0, -7.6)) L.say("detective-holmes", "holmesPencil");
     }

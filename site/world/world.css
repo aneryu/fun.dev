@@ -994,6 +994,18 @@ body {
   animation: page-flip 1.6s ease-in-out;
 }
 
+/* The same card for a short story beat (being caught): smaller words, line breaks kept. */
+.page-turn.note .page-sheet {
+  aspect-ratio: auto;
+  min-height: 9rem;
+  padding: 24px 28px;
+  font-size: clamp(16px, 2.4vw, 20px);
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: pre-line;
+  text-align: center;
+}
+
 @keyframes page-flip {
   0% { transform: rotateY(-100deg); opacity: 0; }
   40% { transform: rotateY(0deg); opacity: 1; }
