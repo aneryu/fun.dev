@@ -10,6 +10,8 @@ import { findPath } from "../nav.js";
 const LEVELS = [1, 3, 6];
 const PATROL_RUN = 5.2; // m/s: you outrun him sprinting (6.6), not walking (4.2)
 const PATROL_POST = [33.0, 6.5]; // east end of Main Street
+// Where he can come into town from: both ends of Main Street, the park path, the terrace steps.
+const ENTRIES = [PATROL_POST, [-32.0, 6.5], [-24.0, -12.0], [0.0, -26.0], [21.0, -12.0]];
 const HOME_INSIDE = [-6.0, -6.4];
 const HOME_DOOR = [-6.0, -2.0];
 
@@ -46,16 +48,21 @@ export function installTrouble(L) {
 
   // ---- the patrol ---------------------------------------------------------------------------------
   const gu = () => L.agent("patrol");
+  // He comes in from whichever edge of town is a fair run from you (not on top of you, not from
+  // the far end), heading for where the trouble was reported.
   function dispatch() {
     const g = gu();
+    const p = L.playerPos();
+    const byDist = ENTRIES.map((e) => ({ e, d: Math.hypot(e[0] - p.x, e[1] - p.z) })).sort((a, b) => a.d - b.d);
+    const from = (byDist.find((x) => x.d >= 16) || byDist[byDist.length - 1]).e;
     g.onBus = false;
     g.mode = "stand";
-    g.x = PATROL_POST[0];
-    g.z = PATROL_POST[1];
+    g.x = from[0];
+    g.z = from[1];
     g.y = 0;
-    g.yaw = -Math.PI / 2;
-    g.goal = { activity: "chase", at: PATROL_POST, run: true };
-    g.chase = { lastKnown: null, lostAt: sim.tick, repath: 0 };
+    g.yaw = Math.atan2(p.x - from[0], p.z - from[1]);
+    g.goal = { activity: "chase", at: [p.x, p.z], run: true };
+    g.chase = { lastKnown: [p.x, p.z], lostAt: sim.tick, repath: 0 };
     L.events.push({ type: "sound", name: "whistle", at: [g.x, g.z] });
     L.say("patrol", "patrolComing", { range: 40 });
   }
@@ -141,6 +148,12 @@ export function installTrouble(L) {
         g.chase.lastKnown = [p.x, p.z];
         g.chase.lostAt = sim.tick;
         L.once(`patrolShout:${Math.floor(sim.tick / 900)}`, () => L.say("patrol", "patrolStop", { range: 30 }));
+      } else if (seen && sim.tick >= (g.chase.tipAt || 0)) {
+        // Someone else can see you: they point him your way ("That way!").
+        g.chase.tipAt = sim.tick + 120;
+        g.chase.lastKnown = [p.x, p.z];
+        g.chase.lostAt = sim.tick;
+        g.chase.repath = 0;
       }
       if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0) return collar();
       if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || t.level < 2) {
@@ -181,5 +194,11 @@ export function installTrouble(L) {
     }
   };
 
-  L.troubleSnapshot = () => ({ level: L.trouble.level, points: L.trouble.points, grounded: L.trouble.grounded, chased: Boolean(gu().chase) });
+  L.troubleSnapshot = () => {
+    const g = gu();
+    const p = L.playerPos();
+    // How far off Gu is while he's after you (whole metres, for the badge).
+    const guDist = g.chase ? Math.round(Math.hypot(g.x - p.x, g.z - p.z)) : null;
+    return { level: L.trouble.level, points: L.trouble.points, grounded: L.trouble.grounded, chased: Boolean(g.chase), guDist };
+  };
 }

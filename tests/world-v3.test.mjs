@@ -243,6 +243,7 @@ test("bikes: ride into someone and they go down (and so do you, at speed)", asyn
   // A run-up across the park towards him from the north.
   sim.physics.placeVehicle("bike-2", [g.x - 0.05, 0.71, g.z + 7.5], Math.PI);
   sim.physics.teleportPlayer(g.x - 0.05, 0.05, g.z + 8.6);
+  sim.input.yaw = Math.PI; // looking the way you'll ride (the bike heads where you look)
   ticks(2);
   L.act({ verb: "bike", target: "bike-2" });
   assert.equal(L.player.bike?.id, "bike-2");
@@ -368,21 +369,22 @@ test("chatting: two more lines each, then they've said their piece; a shout call
   assert.ok(Math.hypot(coming.x - q.x, coming.z - q.z) < 2.4, `${coming.id} came over`);
 });
 
-test("wedged against someone and a plinth: walking on frees you within a couple of seconds", async () => {
+test("wedged between the sculpture plinth and Detective Holmes: a few short tries get you out", async () => {
   const { sim, L, ticks, until } = await day();
-  until(12.0);
-  const h = L.agent("detective-holmes");
-  // Pin her in place (she's studying the sculpture) and push into her.
-  h.lingerUntil = sim.tick + 60 * 60;
-  sim.physics.teleportPlayer(h.x - 0.45, 0.05, h.z);
-  sim.input.yaw = Math.PI / 2; // straight at her
-  ticks(3);
+  until(13.0); // she's studying the sculpture, back to the plinth's north face
+  sim.physics.teleportPlayer(11.3, 0.05, -6.9); // the gap between them (playtest round 3)
+  ticks(5);
   const start = L.playerPos();
-  sim.input.forward = 1;
-  ticks(60 * 3);
-  sim.input.forward = 0;
+  // Short taps in every direction, as a stuck player would.
+  for (const yaw of [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0]) {
+    sim.input.yaw = yaw;
+    sim.input.forward = 1;
+    ticks(20);
+    sim.input.forward = 0;
+    ticks(10);
+  }
   const p = L.playerPos();
-  assert.ok(Math.hypot(p.x - start.x, p.z - start.z) > 0.4, "got past / out");
+  assert.ok(Math.hypot(p.x - start.x, p.z - start.z) > 0.5, "free");
 });
 
 test("bikes: stopped, holding S backs the bike up", async () => {
@@ -399,4 +401,55 @@ test("bikes: stopped, holding S backs the bike up", async () => {
   const b = state().pos;
   assert.ok(a[2] - b[2] > 0.6, `went backwards (${(a[2] - b[2]).toFixed(2)} m)`);
   assert.equal(L.player.bike?.id, "bike-1", "still on it");
+});
+
+test("the patrol comes from the nearest way into town and reaches you if you stand there", async () => {
+  const { sim, L, ticks, until, faceAgent } = await day();
+  until(13.0);
+  // Make enough trouble right here, in the plaza.
+  L.trouble.points = 3;
+  L.trouble.lastSeen = sim.tick;
+  const p = L.playerPos();
+  ticks(12);
+  const gu = L.agent("patrol");
+  assert.ok(gu.chase, "dispatched");
+  const d0 = Math.hypot(gu.x - p.x, gu.z - p.z);
+  assert.ok(d0 < 36, `starts a fair run away (${d0.toFixed(0)} m)`);
+  let held = false;
+  for (let i = 0; i < 60 * 25 && !held; i++) {
+    ticks(1);
+    held = L.player.held || L.trouble.grounded;
+  }
+  assert.ok(held, "he gets to you");
+  void faceAgent;
+});
+
+test("bikes: look back over your shoulder and it turns round", async () => {
+  const { sim, L, teleport, ticks } = await day({ startHour: 10 });
+  const state = () => sim.physics.vehicleState("bike-1");
+  const start = state().pos;
+  teleport(start[0], start[2] - 1.1, 0);
+  L.act({ verb: "bike", target: "bike-1" });
+  sim.input.forward = 1;
+  ticks(60);
+  sim.input.yaw = Math.PI * 0.9; // nearly straight back
+  ticks(240);
+  const [x, y, z, w] = state().quat;
+  const yaw = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+  const off = Math.abs(Math.atan2(Math.sin(yaw - Math.PI * 0.9), Math.cos(yaw - Math.PI * 0.9)));
+  assert.ok(off < 0.6 || !L.player.bike, `came round (${off.toFixed(2)} rad off)`);
+});
+
+test("every row house: E at the open doorway takes you in", async () => {
+  const { sim, L, ticks } = await day({ startHour: 10 });
+  const { ROW_HOUSES, houseGeometry, houseAt } = await import("../site/world/houses.js");
+  for (const b of ROW_HOUSES) {
+    const g = houseGeometry(b);
+    sim.physics.teleportPlayer(g.doorX, 0.05, g.fz - 1.2);
+    ticks(3);
+    L.act({ verb: "enterHouse", target: b.id });
+    ticks(10);
+    const p = L.playerPos();
+    assert.equal(houseAt(p.x, p.z)?.id, b.id, `inside ${b.id}`);
+  }
 });

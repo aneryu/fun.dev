@@ -19,6 +19,8 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
     seated: null, // { id, yaw } from the simulation
     ride: null, // { yaw, roll } of the bike you're on
     faceTick: null,
+    shake: null, // { at: performance.now(), amp }
+    reducedMotion: false,
   };
 
   v.look = (dYaw, dPitch) => {
@@ -98,6 +100,13 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
       pitch = 0.35 * e;
     }
     if (fx.dazed) roll += Math.sin(performance.now() / 300) * 0.08;
+    // A blow landing (yours or a bike hit): a short jolt.
+    const sk = v.shake ? 1 - (performance.now() - v.shake.at) / 220 : 0;
+    if (sk > 0 && !v.reducedMotion) {
+      const ph = (performance.now() - v.shake.at) / 18;
+      roll += Math.sin(ph * 2.3) * 0.025 * v.shake.amp * sk;
+      pitch += Math.sin(ph * 3.1) * 0.03 * v.shake.amp * sk;
+    }
     // Leaning into a turn on the bike.
     if (v.ride) roll -= v.ride.roll * 0.7;
     const eye = [base.eye[0], base.eye[1] - drop, base.eye[2]];

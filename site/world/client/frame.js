@@ -30,7 +30,9 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
   // What E would act on: a thin orange ring round it (zone fixtures like doors and boards
   // and people are obvious; this is for things you can pick up or ride).
   if (focus && (focus.kind === "item" || focus.vehicleId)) {
-    const r = (focus.size ?? 0.3) * 0.95 + 0.06;
+    // Never bigger than a modest circle on screen (a bike right in front of you would fill it).
+    const far = Math.hypot(focus.pos[0] - cam.eye[0], focus.pos[1] - cam.eye[1], focus.pos[2] - cam.eye[2]);
+    const r = Math.min((focus.size ?? 0.3) * 0.95 + 0.06, far * 0.1);
     d.stroke(d.ringPoints(focus.pos, r, cam.right, cam.up, 32), { width: 1.1, color: PALETTE.orange, wobble: 0.4 });
   }
   // Winding up a throw: where it will go (same numbers as sim/life/actions.js release()).

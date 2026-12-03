@@ -69,6 +69,7 @@ export async function bootWorld() {
 
   const renderer = await initRenderer(dom.canvas);
   const view = createView();
+  view.reducedMotion = reducedMotion;
   // Zones read the town's state from the simulation each frame (bus, duck, board, door, …).
   const state = { homeDoorOpen: true, homeDoorAnim: 1, sculptureAngle: 0, sculptureBoost: 0 };
   const staticLayer = new StaticLayer(WORLD_LOOK, (d) => drawWorld(d, 0, state, null), { realShadows: renderer.realShadows });
@@ -413,9 +414,19 @@ export async function bootWorld() {
           }
           if (e.type === "splash") splashes.push({ at: e.at, until: performance.now() + 1500 });
           if (e.type === "ripple") splashes.push({ at: e.at, ripple: true, born: performance.now(), until: performance.now() + 1600 });
-          if (e.type === "caught") hud.toast(c.caught, 5000);
+          if (e.type === "caught") {
+            // He has you by the arm; then a card over the walk home (the cut to your room).
+            setTimeout(() => {
+              $("page-turn-text").textContent = c.caught;
+              pageTurnEl.hidden = false;
+              setTimeout(() => {
+                pageTurnEl.hidden = true;
+              }, 2600);
+            }, 1500);
+          }
           if (e.type === "patrolGaveUp") hud.toast(c.patrolGaveUp, 3500);
           if (e.type === "dazed") hud.toast(c.dazed, 3500);
+          if (e.type === "impact") view.shake = { at: performance.now(), amp: e.hard ? 1 : 0.45 };
         }
         dialogue.onEvents(events);
       }
@@ -426,7 +437,8 @@ export async function bootWorld() {
         lastKeepsakes = ks.join();
         saveKeepsakes(ks);
       }
-      hud.trouble(life.trouble.level, life.trouble.chased, c.trouble[life.trouble.level]);
+      const guFar = life.trouble.guDist;
+      hud.trouble(life.trouble.level, life.trouble.chased, guFar !== null && guFar !== undefined ? c.guComing(Math.max(1, Math.round(guFar / 5) * 5)) : c.trouble[life.trouble.level]);
       leads.update(life, snap.hour, sim.days, performance.now(), (id) => c.leads[id], chrome.started && !pageTurning);
       wetEl.hidden = !life.play.wet;
       if (life.play.riding) hud.toast(c.riding, 600);

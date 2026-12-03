@@ -214,7 +214,7 @@ export function installSocial(L) {
 
   // Back on their feet after being floored.
   L.onRecovered = (a) => {
-    if (!a.flooredAt || sim.tick - a.flooredAt > 60 * 30) return;
+    if (!a.flooredAt || sim.tick - a.flooredAt > 60 * 30 || !(a.wentDown >= a.flooredAt)) return;
     a.flooredAt = 0;
     L.say(a.id, "floored");
     a.lookAt = "player";

@@ -16,7 +16,7 @@ export function gatherInteractables(state, time, life, bodyMap, view, lang, copy
     const npc = NPC_BY_ID.get(a.id);
     const name = npc?.character?.name?.[lang] || npc?.character?.name?.zh || a.id;
     const down = ["fall", "down", "getUp"].includes(a.body?.state);
-    out.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, name, down, pos: [a.x, a.y + (down ? 0.25 : a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.0, size: 0.45, label: { zh: name, en: name } });
+    out.push({ id: `agent-${a.id}`, kind: "agent", npcId: a.id, name, down, dist: Math.hypot(a.x - view.x, a.z - view.z), pos: [a.x, a.y + (down ? 0.25 : a.mode === "sit" ? 0.7 : 1.1), a.z], radius: 3.0, size: 0.45, label: { zh: name, en: name } });
   }
   // With Mr. Song's pass: ride a loop from the bus door while it's at the stop.
   if (life.play?.keepsakes.includes("pass") && life.bus.stopped) {
@@ -58,6 +58,8 @@ export function pickFocus(view, interactables, minDot, prev = null) {
   for (const item of interactables) {
     const f = item.from;
     if (f && !(view.x > f.x0 && view.x < f.x1 && view.z > f.z0 && view.z < f.z1)) continue;
+    const nf = item.notFrom; // the "come round to the other side" stand-in
+    if (nf && view.x > nf.x0 && view.x < nf.x1 && view.z > nf.z0 && view.z < nf.z1) continue;
     if (item.reach && Math.hypot(item.pos[0] - view.x, item.pos[2] - view.z) > item.reach) continue;
     const dx = item.pos[0] - view.x;
     const dy = item.pos[1] - eyeY;

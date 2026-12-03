@@ -154,12 +154,12 @@ export function installVehicles(L) {
     const s = physics.vehicleState(r.id);
     const speed = Math.hypot(s.vel[0], s.vel[2]);
     const yaw = yawOf(s.quat);
-    // A/D steer directly; otherwise the bike heads where you're looking (gently, and not when
-    // you look far behind you — that's a glance over your shoulder, not a U-turn).
+    // A/D steer directly; otherwise the bike heads where you're looking — look behind you and it
+    // swings round (full lock) until it faces that way.
     let steer = inp.right;
     if (Math.abs(steer) < 0.1) {
       const off = Math.atan2(Math.sin(inp.yaw - yaw), Math.cos(inp.yaw - yaw));
-      steer = Math.abs(off) > 2.0 ? 0 : Math.max(-1, Math.min(1, -off * LOOK_STEER));
+      steer = Math.max(-1, Math.min(1, -off * LOOK_STEER));
     }
     if (inp.frozen) steer = 0;
     if (brake > 0 && speed < 0.6) {
@@ -180,8 +180,9 @@ export function installVehicles(L) {
         if (a.mode === "hidden" || Math.hypot(a.x - fx, a.z - fz) > 0.55) continue;
         if ((hitCooldown.get(a.id) || 0) > sim.tick) continue;
         hitCooldown.set(a.id, sim.tick + 60);
-        L.bodyImpulse(a, [s.vel[0] * 22, 25, s.vel[2] * 22], "pelvis");
+        L.bodyImpulse(a, [s.vel[0] * 35, 30, s.vel[2] * 35], "pelvis");
         L.onShoved(a, { hard: speed > 3 });
+        L.events.push({ type: "impact", hard: speed > 3 });
         if (speed > CRASH_SPEED) r.lastSpeed = 99; // over the bars, below
       }
     }

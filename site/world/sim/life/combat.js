@@ -62,15 +62,20 @@ export function installCombat(L) {
       return;
     }
     L.bodyImpulse(a, imp, "torso");
-    L.onShoved(a, { hard: Math.hypot(imp[0], imp[2]) >= HARD_BLOW }); // grudge, witnesses, trouble
+    const hard = Math.hypot(imp[0], imp[2]) >= HARD_BLOW;
+    L.events.push({ type: "impact", hard }); // the page gives the camera a jolt
+    L.onShoved(a, { hard }); // grudge, witnesses, trouble
     const f = fights.get(a.id) || { downs: 0, until: 0, nextBlow: 0 };
     f.until = sim.tick + 60 * 20;
     fights.set(a.id, f);
   }
 
+  // Nothing within reach: someone a little further off? Then it's "too far", not "nobody".
+  const miss = (range) => L.fail(target(range + 1.4) ? "tooFar" : "nothingThere");
+
   L.shove = () => {
     const t = target(REACH + 0.2);
-    if (!t) return L.fail("nothingThere");
+    if (!t) return miss(REACH + 0.2);
     const { fx, fz } = ahead(0);
     if (t.kind === "agent") struck(t.a, [fx * SHOVE, 10, fz * SHOVE]);
     else physics.addImpulse(t.it.id, [fx * 25, 6, fz * 25]);
@@ -82,7 +87,7 @@ export function installCombat(L) {
     const t = target(REACH + 0.35);
     const { fx, fz } = ahead(0);
     const power = KICK_MIN + (KICK_MAX - KICK_MIN) * Math.min(1, charge);
-    if (!t) return;
+    if (!t) return miss(REACH + 0.35);
     if (t.kind === "agent") struck(t.a, [fx * power, power * 0.18, fz * power]);
     else {
       L.physics.addImpulse(t.it.id, [fx * power * 0.12, power * 0.05, fz * power * 0.12]);
@@ -108,7 +113,7 @@ export function installCombat(L) {
     }
     if (L.player.hand) return L.fail("handsFull");
     const t = target(REACH);
-    if (!t || t.kind !== "agent" || t.a.id === "patrol") return L.fail("nothingThere");
+    if (!t || t.kind !== "agent" || t.a.id === "patrol") return t ? L.fail("nothingThere") : miss(REACH);
     L.player.collar = { id: t.a.id, until: sim.tick + 60 * 5 };
     L.bodyImpulse(t.a, [0, 5, 0], "torso");
     L.say(t.a.id, "collared");
@@ -119,7 +124,7 @@ export function installCombat(L) {
     const a = L.agent(c.id);
     const { fx, fz } = ahead(0);
     L.player.collar = null;
-    if (a) struck(a, [fx * 170, 30, fz * 170]);
+    if (a) struck(a, [fx * 240, 45, fz * 240]); // hard enough to put anyone down
     return true;
   };
 
@@ -140,6 +145,10 @@ export function installCombat(L) {
         const tz = p.z + fz * 0.7;
         const pp = e.rd.pelvisPos();
         e.rd.push([(tx - pp[0]) * 6, 0, (tz - pp[2]) * 6], "torso");
+        e.bal.disturb?.();
+        // They are where their body is (so it isn't rebuilt back at their old spot mid-drag).
+        a.x = pp[0];
+        a.z = pp[2];
       }
     }
   };

@@ -220,6 +220,16 @@ export function installActions(L) {
     L.setLight(houseId, !L.houses[houseId]?.light, true);
   }
 
+  // Through an open doorway into a row house (the prompt outside; you could also just walk in).
+  function enterHouse(houseId) {
+    const b = ROW_HOUSES.find((h) => h.id === houseId);
+    if (!b) return;
+    const g = houseGeometry(b);
+    const p = L.playerPos();
+    if (Math.hypot(p.x - g.doorX, p.z - g.fz) > 2.1) return fail("tooFar");
+    L.physics.teleportPlayer(g.doorX, 0.33, g.fz + 1.0);
+  }
+
   // Your front door (the only door in town that closes).
   function door() {
     if (!reachable(-6.0, -2.0, REACH + 0.6)) return;
@@ -279,6 +289,7 @@ export function installActions(L) {
       case "spin": return spinSculpture();
       case "readBoard": return readBoard();
       case "toggleLight": return toggleLight(msg.target);
+      case "enterHouse": return enterHouse(msg.target);
       case "door": return door();
       case "sit": return sit(msg.target);
       case "stand": return stand();

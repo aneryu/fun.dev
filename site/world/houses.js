@@ -15,11 +15,11 @@ const DOOR_HALF = 0.55;
 const DOOR_TOP = 2.08;
 
 export const ROW_HOUSES = [
-  { id: "A", resident: "gloomy", x: -16.2, w: 7.2, h: 4.8, d: 5.2, gable: 1.4, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.blue, shutter: tint(PALETTE.blue, 0.72) },
-  { id: "B", resident: "courier-zip", x: -7.6, w: 6.4, h: 6.0, d: 5.0, gable: 0, roof: PALETTE.terracotta, door: PALETTE.blue, awning: PALETTE.orange, shutter: tint(PALETTE.yellow, 0.78) },
-  { id: "C", resident: "exact", x: 0.4, w: 6.8, h: 4.5, d: 5.2, gable: 1.3, roof: PALETTE.terracotta, door: PALETTE.yellow, awning: PALETTE.yellow, shutter: tint(PALETTE.terracotta, 0.72) },
-  { id: "D", resident: "barista-milo", x: 9.0, w: 7.4, h: 5.5, d: 5.2, gable: 0, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.orange, shutter: tint(PALETTE.blue, 0.72) },
-  { id: "E", resident: "painter-lin", x: 17.8, w: 6.6, h: 4.9, d: 5.0, gable: 1.35, roof: PALETTE.yellow, door: PALETTE.blue, awning: PALETTE.blue, shutter: tint(PALETTE.softGreen, 0.85) },
+  { id: "A", label: { zh: "丧的家", en: "Gloomy's place" }, resident: "gloomy", x: -16.2, w: 7.2, h: 4.8, d: 5.2, gable: 1.4, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.blue, shutter: tint(PALETTE.blue, 0.72) },
+  { id: "B", label: { zh: "阿快家", en: "Zip's place" }, resident: "courier-zip", x: -7.6, w: 6.4, h: 6.0, d: 5.0, gable: 0, roof: PALETTE.terracotta, door: PALETTE.blue, awning: PALETTE.orange, shutter: tint(PALETTE.yellow, 0.78) },
+  { id: "C", label: { zh: "较真家", en: "Exact's place" }, resident: "exact", x: 0.4, w: 6.8, h: 4.5, d: 5.2, gable: 1.3, roof: PALETTE.terracotta, door: PALETTE.yellow, awning: PALETTE.yellow, shutter: tint(PALETTE.terracotta, 0.72) },
+  { id: "D", label: { zh: "米洛家", en: "Milo's place" }, resident: "barista-milo", x: 9.0, w: 7.4, h: 5.5, d: 5.2, gable: 0, roof: PALETTE.blue, door: PALETTE.orange, awning: PALETTE.orange, shutter: tint(PALETTE.blue, 0.72) },
+  { id: "E", label: { zh: "小林家", en: "Lin's place" }, resident: "painter-lin", x: 17.8, w: 6.6, h: 4.9, d: 5.0, gable: 1.35, roof: PALETTE.yellow, door: PALETTE.blue, awning: PALETTE.blue, shutter: tint(PALETTE.softGreen, 0.85) },
 ];
 
 export function houseGeometry(b) {
@@ -66,10 +66,23 @@ export function houseColliders(b) {
   return cols;
 }
 
-// A light switch just inside each front door.
+// A light switch just inside each front door; outside, the open doorway says you can go in.
 export function houseInteractables(b) {
   const g = houseGeometry(b);
   return [
+    {
+      id: `door-${b.id}`,
+      kind: "act",
+      pos: [g.doorX, 1.1, g.fz],
+      radius: 2.8,
+      size: 0.55,
+      reach: 2.0, // sim/life/actions.js enterHouse()
+      notFrom: { x0: g.xL, x1: g.xR, z0: g.fz, z1: g.zB }, // (not once you're in)
+      label: { zh: `进屋看看（${b.label.zh}）`, en: `Go in (${b.label.en})` },
+      onInteract(ctx) {
+        ctx.act?.({ verb: "enterHouse", target: b.id });
+      },
+    },
     {
       id: `switch-${b.id}`,
       kind: "act",

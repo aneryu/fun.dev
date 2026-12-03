@@ -125,24 +125,20 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
     if (sim.clockTick >= lastTick || sim.life.pageTurnRequested) sim.dayOver = true;
   };
 
-  // Wedged (between a plinth and someone's body, say): walking hard for a second without getting
-  // anywhere moves you to the nearest free spot, preferring the way you were trying to go.
+  // Wedged (between a plinth and someone's body, say): about three quarters of a second of trying
+  // to walk — counted across separate key presses — without getting anywhere moves you to the
+  // nearest free spot, preferring the way you were trying to go.
   let wedge = null;
   function unstick(trying) {
     const p = physics.playerState();
-    if (!trying) {
-      wedge = null;
-      return;
-    }
-    if (!wedge) wedge = { x: p.x, z: p.z, tick: sim.tick };
-    if (sim.tick - wedge.tick < 75) return;
-    const moved = Math.hypot(p.x - wedge.x, p.z - wedge.z);
-    wedge = { x: p.x, z: p.z, tick: sim.tick };
-    if (moved > 0.15) return;
+    if (!wedge || Math.hypot(p.x - wedge.x, p.z - wedge.z) > 0.25) wedge = { x: p.x, z: p.z, tries: 0 };
+    if (!trying) return;
+    if (++wedge.tries < 45) return;
+    wedge = null;
     // Just walking into a wall isn't being stuck: only when you're inside something, hemmed in
     // by someone's body, or not standing on anything.
     const people = [...sim.life.agents.values()].filter((a) => a.mode !== "hidden");
-    const hemmed = people.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 0.75);
+    const hemmed = people.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 0.9);
     if (!hemmed && p.grounded && !isBlocked(sim.nav, p.x, p.z)) return;
     const yaw = sim.input.yaw;
     for (const r of [0.6, 0.9, 1.3, 1.8]) {

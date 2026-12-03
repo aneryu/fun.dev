@@ -14,7 +14,7 @@ export function createContext(sim, nav, physics) {
     flags: { A: false, B: false, C: false, D: false },
     events: [], // drained into each snapshot
     fired: new Set(), // once-per-day beats
-    player: { hand: null, pockets: [null, null, null], topics: new Set(), coins: 0, talkingTo: null, body: { state: "ok", t: 0, kick: [0, 0], knocks: 0, dazedUntil: 0 } },
+    player: { hand: null, pockets: [null, null, null], topics: new Set(), coins: 3, /* enough for one coffee */ talkingTo: null, body: { state: "ok", t: 0, kick: [0, 0], knocks: 0, dazedUntil: 0 } },
     board: { painting: null, keyNotice: false },
     houses: {}, // id -> { light: boolean }
     bus: { x: -40, visible: false, stopped: false, run: null },

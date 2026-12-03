@@ -2,6 +2,7 @@
 // Desktop shows key caps; on phones the same entries are the buttons you tap (hold for throw).
 
 import { itemName } from "../items-view.js";
+import { REACH } from "../sim/town.js";
 
 // -> [{ id, key, label, hold? }] in display order.
 export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [], collar = null, touch = false, bike = null, cart = null }) {
@@ -16,10 +17,12 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
     if (focus.kind === "agent") {
       // Someone on the floor isn't chatting.
       if (!focus.down) out.push({ id: "interact", key: "E", label: `${a.talk} · ${focus.name}` });
-      if (hand) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
-      out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
-      out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
-      if (!hand) out.push({ id: "collar", key: "C", label: a.collar });
+      // Only what reaches from here (sim/life/combat.js: collar REACH, shove +0.2, kick +0.35).
+      const d = focus.dist ?? 0;
+      if (hand && d <= REACH + 0.25) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
+      if (d <= REACH + 0.2) out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
+      if (d <= REACH + 0.35) out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
+      if (!hand && d <= REACH) out.push({ id: "collar", key: "C", label: a.collar });
     } else if (focus.kind === "seat") {
       if (!seated) out.push({ id: "interact", key: "E", label: focus.label[lang] || focus.label.zh });
     } else {

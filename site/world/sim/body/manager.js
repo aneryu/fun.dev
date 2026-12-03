@@ -107,6 +107,7 @@ export function installBodies(L) {
       const anim = e.bal.state === "stand" ? animJoints(a, e.npc) : null;
       e.bal.update(dt, { anim });
       a.bodyBusy = e.bal.disturbed || e.bal.state !== "stand";
+      if (e.bal.state === "down") a.wentDown = sim.tick;
       if (e.bal.recovered) {
         // Carry on from where the body ended up.
         e.bal.recovered = false;

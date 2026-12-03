@@ -52,7 +52,7 @@ export const LINES = {
   songHat: L("「这顶？拿去吧，坐了一上午车了。」", "\"This one? Take it, it's been riding all morning.\""),
   wizardSpell: L("「浮——起——来！」……「好吧。」", "\"Ri—se!\" … \"Fine.\"", { emote: "?" }),
   novaStars: L("「看，那串星星像不像一只鸭子？」", "\"Look — doesn't that cluster look like a duck?\"", { emote: "♪" }),
-  miloNoCoins: L("「一杯三个小镇币哦。」", "\"Three town coins a cup.\""),
+  miloNoCoins: L("「一杯三个小镇币哦。帮大家找回丢的东西，他们会给你小镇币的。」", "\"Three town coins a cup. Find people's lost things — they'll pay you in coins.\""),
   miloSells: L("「趁热喝！」", "\"Drink it while it's hot!\"", { emote: "♪" }),
   miloCroissant: L("「拿一个吧，算我的。」", "\"Take one, on the house.\"", { emote: "♪" }),
   miloTakeIt: L("「哎，你帮我送过去吧！」", "\"Oh — could you take it to him for me?\""),
