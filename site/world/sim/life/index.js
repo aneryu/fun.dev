@@ -77,6 +77,7 @@ export function createLife(sim, nav, physics, { customs = [], keepsakes = [] } =
     L.playerBodyStep(dt);
     L.handsStep(dt);
     L.combatStep(dt);
+    L.bumpStep();
     L.breakablesStep();
     L.stepDuck(dt);
     L.checkHits();

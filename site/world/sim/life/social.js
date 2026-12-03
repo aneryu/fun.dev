@@ -212,6 +212,28 @@ export function installSocial(L) {
     });
   }
 
+  // Walking into someone: they're nudged aside (a small push on their body, a step to keep their
+  // balance) and say so — you don't ghost through people, and it isn't an assault either.
+  let lastPos = null;
+  L.bumpStep = () => {
+    const p = L.playerPos();
+    const v = lastPos ? [(p.x - lastPos[0]) * 60, (p.z - lastPos[1]) * 60] : [0, 0];
+    lastPos = [p.x, p.z];
+    const speed = Math.hypot(v[0], v[1]);
+    if (speed < 0.8 || L.player.bike) return;
+    for (const a of L.agents.values()) {
+      if (a.mode === "hidden" || a.mode === "sit" || a.id === "patrol" || (a.bumpedAt || -1e9) > sim.tick - 60) continue;
+      const dx = a.x - p.x;
+      const dz = a.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.62 || d < 1e-3 || (dx * v[0] + dz * v[1]) / (d * speed) < 0.3) continue;
+      a.bumpedAt = sim.tick;
+      const k = 18 + speed * 6; // a brisk walk ≈ 40 N·s: a step, not a fall
+      L.bodyImpulse(a, [(dx / d) * k, 0, (dz / d) * k], "torso");
+      L.say(a.id, a.id === "timid" ? "startled" : "excuseMe");
+    }
+  };
+
   // Back on their feet after being floored.
   L.onRecovered = (a) => {
     if (!a.flooredAt || sim.tick - a.flooredAt > 60 * 30 || !(a.wentDown >= a.flooredAt)) return;
