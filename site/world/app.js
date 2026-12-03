@@ -147,9 +147,17 @@ export async function bootWorld() {
         if (life?.player.cart) return act({ verb: "cart" });
         return interact(focus);
       case "getOff": return act({ verb: "bike" });
+      case "throwPerson":
+        hands.play("throw", nowS());
+        return act({ verb: "throw", charge: 1, ...yp() });
       case "letGo": return act({ verb: "cart" });
       case "drop": return act({ verb: "drop", ...yp() });
       case "throwStart":
+        // Holding someone by the collar: F throws them at once (no wind-up to lose them in).
+        if (life?.player.collar) {
+          hands.play("throw", nowS());
+          return act({ verb: "throw", charge: 1, ...yp() });
+        }
         // F with empty hands is the vehicle key (GTA): on/off a bike, grab/let go of the cart.
         if (life && !life.player.hand && !life.player.collar) {
           if (life.player.bike) return act({ verb: "bike" });

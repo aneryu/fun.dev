@@ -125,14 +125,18 @@ export function installActions(L) {
     reply(a.id, LINES[key] ? key : "chatDone");
   }
 
-  function give(agentId) {
+  // Hand something over: what's in your hand, or (from a conversation) anything in your pockets.
+  // Conversation distance is close enough to hand it across.
+  function give(agentId, itemId = null) {
     const a = L.agent(agentId);
-    if (!L.player.hand) return fail("emptyHands");
-    if (!a || !reachable(a.x, a.z, REACH + 0.25)) return;
+    const id = itemId || L.player.hand;
+    const item = id ? L.items.get(id) : null;
+    if (!item || item.holder !== "player") return fail("emptyHands");
+    if (!a || !reachable(a.x, a.z, TALK_REACH + 0.2)) return;
     if (!awake(a)) return fail("asleep");
     if (sim.tick < a.grudgeUntil) return reply(a.id, sim.tick < (a.hardGrudgeUntil || 0) ? "flooredGrudge" : "grudge");
     L.engage(a);
-    L.receive(a, L.items.get(L.player.hand)); // story + generic reactions (social.js)
+    L.receive(a, item); // story + generic reactions (social.js)
   }
 
   function sayTopic(agentId, topic) {
@@ -286,7 +290,7 @@ export function installActions(L) {
         L.player.talkingTo = null;
         return;
       }
-      case "give": return give(msg.target);
+      case "give": return give(msg.target, msg.item || null);
       case "say": return sayTopic(msg.target, msg.topic);
       case "push": return L.shove();
       case "shout": return shout();

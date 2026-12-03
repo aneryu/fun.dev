@@ -24,7 +24,7 @@ let looping = false;
 async function buildDay(hour, spawn, { newDay = false } = {}) {
   const Jolt = await loadJolt(); // a fresh WebAssembly instance: the previous day's memory goes
   const physics = createJoltPhysics(Jolt);
-  sim = createSim(physics, { startHour: DAY_START, seed: config.seed, spawn, customs: config.customs, keepsakes: config.keepsakes });
+  sim = createSim(physics, { startHour: DAY_START, seed: config.seed, spawn, customs: config.customs, keepsakes: config.keepsakes, coins: config.coins });
   const t0 = performance.now();
   sim.fastForwardTo(hour);
   postMessage({ type: "ready", snapshot: sim.snapshot(), ffMs: performance.now() - t0, newDay, day: config.day });
@@ -46,9 +46,11 @@ function loop() {
     setTimeout(loop, 4);
     return;
   }
-  // Midnight (or bed): turn the page. Keepsakes carry over; everything else starts fresh.
+  // Midnight (or bed): turn the page. Keepsakes and the coins you earned carry over; everything
+  // else starts fresh.
   if (sim.dayOver) {
     config.keepsakes = [...sim.life.keepsakes];
+    config.coins = sim.life.player.coins;
     config.day += 1;
     sim = null;
     buildDay(DAY_START, WAKE_SPOT, { newDay: true })

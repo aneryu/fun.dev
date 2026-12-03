@@ -52,7 +52,8 @@ export const homeZone = {
         id: "home-bed",
         kind: "act",
         pos: [-7.9, 0.6, -9.2],
-        radius: 2.2,
+        radius: 2.4,
+        size: 1.0, // the whole bed
         label: { zh: "睡到明天（翻到下一页）", en: "Sleep till tomorrow (turn the page)" },
         onInteract(ctx) {
           ctx.act?.({ verb: "sleep" });

@@ -474,3 +474,27 @@ test("small story things never slip out of your hand (the envelope stays held)",
   sim.input.forward = 0;
   assert.equal(L.items.get("envelope").holder, "player", "still in your hand");
 });
+
+test("hiding from the patrol: home with the door shut, he waits outside and gives up", async () => {
+  const { sim, L, ticks, until } = await day();
+  until(13.0);
+  L.trouble.points = 3;
+  L.trouble.lastSeen = sim.tick;
+  sim.physics.teleportPlayer(-6.0, 0.05, -5.5); // in your room
+  ticks(12);
+  assert.ok(L.agent("patrol").chase, "he's coming");
+  if (sim.state.homeDoorOpen) {
+    sim.input.yaw = 0; // facing the door (+z)
+    sim.physics.teleportPlayer(-6.0, 0.05, -3.0);
+    ticks(3);
+    L.act({ verb: "door" });
+  }
+  assert.equal(sim.state.homeDoorOpen, false, "door shut");
+  let gaveUp = false;
+  for (let i = 0; i < 60 * 40 && !gaveUp; i++) {
+    ticks(1);
+    gaveUp = !L.agent("patrol").chase;
+  }
+  assert.ok(gaveUp, "he gave up");
+  assert.equal(L.trouble.grounded, false, "not caught");
+});

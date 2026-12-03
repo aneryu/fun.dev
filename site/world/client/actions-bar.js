@@ -2,7 +2,7 @@
 // Desktop shows key caps; on phones the same entries are the buttons you tap (hold for throw).
 
 import { itemName } from "../items-view.js";
-import { REACH } from "../sim/town.js";
+import { REACH, TALK_REACH } from "../sim/town.js";
 
 // -> [{ id, key, label, hold? }] in display order.
 export function availableActions({ focus, hand, seated, copy, lang, keepsakes = [], collar = null, touch = false, bike = null, cart = null }) {
@@ -19,7 +19,7 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
       if (!focus.down) out.push({ id: "interact", key: "E", label: `${a.talk} · ${focus.name}` });
       // Only what reaches from here (sim/life/combat.js: collar REACH, shove +0.2, kick +0.35).
       const d = focus.dist ?? 0;
-      if (hand && d <= REACH + 0.25) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
+      if (hand && d <= TALK_REACH + 0.2) out.push({ id: "give", key: "G", label: a.give(itemName(hand.kind, lang)) });
       // (Phones keep one fixed shove/kick button below instead, so nothing jumps about.)
       if (!touch && d <= REACH + 0.2) out.push({ id: "shove", key: copy.keys.lmb, label: a.push });
       if (!touch && d <= REACH + 0.35) out.push({ id: "kick", key: copy.keys.lmbHold, label: a.kick, hold: "attack" });
@@ -38,7 +38,7 @@ export function availableActions({ focus, hand, seated, copy, lang, keepsakes = 
     // You have someone by the collar: let go or throw (nothing else competes).
     return [
       { id: "collar", key: "C", label: a.letGoPerson },
-      { id: "throw", key: "F", label: a.throwPerson, hold: "throw" },
+      { id: "throwPerson", key: "F", label: a.throwPerson },
     ];
   }
   if (touch && !seated) {

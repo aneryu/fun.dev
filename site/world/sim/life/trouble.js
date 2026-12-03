@@ -15,6 +15,7 @@ const PATROL_POST = [33.0, 6.5]; // east end of Main Street
 const ENTRIES = [PATROL_POST, [-32.0, 6.5], [-24.0, -12.0], [0.0, -26.0], [21.0, -12.0]];
 const HOME_INSIDE = [-6.0, -6.4];
 const HOME_DOOR = [-6.0, -2.0];
+const HOME_ROOM = { x0: -10, x1: -2, z0: -10, z1: -2 }; // zones/home.js HOME_BOUNDS
 
 export function installTrouble(L) {
   const { sim, nav } = L;
@@ -152,12 +153,22 @@ export function installTrouble(L) {
     const g = gu();
     if (t.level >= 2 && g.mode === "hidden" && !t.grounded) dispatch();
     if (g.chase) {
-      const sees = L.canSee(g, p.x, p.z, { range: 26, fov: 0.2 });
+      // Home with the door shut: you're hidden — he won't break in (he waits outside, then gives up).
+      const atHome = p.x > HOME_ROOM.x0 && p.x < HOME_ROOM.x1 && p.z > HOME_ROOM.z0 && p.z < HOME_ROOM.z1;
+      const hidden = atHome && !sim.state.homeDoorOpen;
+      if (atHome && !hidden) L.once(`closeDoorHint:${g.chase.since}`, () => L.events.push({ type: "notice", key: "closeDoor" }));
+      const sees = !hidden && L.canSee(g, p.x, p.z, { range: 26, fov: 0.2 });
       if (sees) {
         g.chase.lastKnown = [p.x, p.z];
         g.chase.lostAt = sim.tick;
+        t.lastSeen = sim.tick; // nothing cools while he has eyes on you
         L.once(`patrolShout:${Math.floor(sim.tick / 900)}`, () => L.say("patrol", "patrolStop", { range: 30 }));
-      } else if (seen && sim.tick >= (g.chase.tipAt || 0)) {
+      } else if (hidden && g.chase.lastKnown && !g.chase.atDoor) {
+        // He comes to your door and stands there.
+        g.chase.atDoor = true;
+        g.chase.lastKnown = [HOME_DOOR[0], HOME_DOOR[1] + 1.2];
+        g.chase.repath = 0;
+      } else if (!hidden && seen && sim.tick >= (g.chase.tipAt || 0)) {
         // Someone else can see you: they point him your way ("That way!").
         g.chase.tipAt = sim.tick + 120;
         g.chase.lastKnown = [p.x, p.z];
@@ -165,8 +176,8 @@ export function installTrouble(L) {
         g.chase.repath = 0;
       }
       // (Not in his first few seconds out: you always get a moment to run.)
-      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.0 && sim.tick - g.chase.since > 60 * 5) return collar();
-      if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || t.level < 2) {
+      if (!hidden && Math.hypot(p.x - g.x, p.z - g.z) < 1.4 && sim.tick - g.chase.since > 60 * 5) return collar();
+      if (sim.tick - g.chase.lostAt > 60 * 60 * 0.33 || (t.level < 2 && !sees)) {
         // Lost you for 20 town-minutes (or you've cooled down): he gives up.
         L.say("patrol", "patrolGivesUp", { range: 20 });
         L.events.push({ type: "patrolGaveUp" });

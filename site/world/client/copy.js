@@ -1,7 +1,7 @@
 // All /world interface text, Chinese and English.
 
 // Item names are written as labels ("Blue envelope"); inside a sentence they start lower-case.
-const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const lc = (s) => (/^[A-Z](?![A-Z0-9])/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
 export const UI_COPY = {
   zh: {
@@ -27,7 +27,7 @@ export const UI_COPY = {
     day: (n) => `同一个早晨 · 第 ${n} 回`,
     youShout: "你大喊一声：「喂——！」",
     knockedBy: (n) => `${n}还手，把你推倒了（右键格挡能扛住）`,
-    loopNote: (n, t) => `又是同一天。镇上的一切都回到了早上——只有纪念品架上的东西会留下（已收集 ${n}/${t}）。`,
+    loopNote: (n, t) => `又是同一天。镇上的一切都回到了早上——留下的只有你的纪念品（${n}/${t}）和小镇币。`,
     keepsakeCount: (n, t) => `纪念品架：${n}/${t}`,
     pageTurn: "翻开新的一页……",
     riding: "坐着 7 路绕镇一圈……",
@@ -38,7 +38,7 @@ export const UI_COPY = {
     shelfConfirm: "再点一次确认清空",
     caught: "「抓住你了。回家待着去！」\n你在别人面前动手，被巡逻员老顾逮住了：关在家里半个钟头（小镇时间）。",
     patrolGaveUp: "老顾没找到你，回去了",
-    notice: { somethingFell: "叮——有什么东西从雕塑叶片里掉到了地上", released: "咔哒，门锁开了。门缝里塞着老顾的纸条：「下不为例。」" },
+    notice: { closeDoor: "进屋了——对着门按 E 把门关上，老顾就进不来", somethingFell: "叮——有什么东西从雕塑叶片里掉到了地上", released: "咔哒，门锁开了。门缝里塞着老顾的纸条：「下不为例。」" },
     guComing: (m) => `巡逻员老顾在追你（约 ${m} 米）：躲开所有人的视线，或者跑`,
     edgeHint: "再往外就是纸的边缘了，小镇在身后",
     dazed: "眼冒金星……缓一会儿",
@@ -130,7 +130,7 @@ export const UI_COPY = {
     day: (n) => `The same morning · loop ${n}`,
     youShout: "You shout: \"Hey — !\"",
     knockedBy: (n) => `${n} hit back and knocked you down (hold right-click to block)`,
-    loopNote: (n, t) => `The same day again. Everything in town is back to this morning — only what's on your keepsake shelf stays (${n}/${t} collected).`,
+    loopNote: (n, t) => `The same day again. Everything in town is back to this morning — all you keep are your keepsakes (${n}/${t}) and your coins.`,
     keepsakeCount: (n, t) => `Keepsake shelf: ${n}/${t}`,
     pageTurn: "Turning the page…",
     riding: "Riding Route 7 around town…",
@@ -141,7 +141,7 @@ export const UI_COPY = {
     shelfConfirm: "Click again to confirm",
     caught: "\"Got you. Home you go!\"\nYou made trouble in front of people and Patrol Gu caught you: locked in at home for half an hour (town time).",
     patrolGaveUp: "Gu lost you and went back",
-    notice: { somethingFell: "Clink — something fell out of the sculpture's vanes onto the ground", released: "Click — the door's unlocked. A note from Gu under it: \"Don't let it happen again.\"" },
+    notice: { closeDoor: "You're in — press E at the door to shut it and Gu can't get you", somethingFell: "Clink — something fell out of the sculpture's vanes onto the ground", released: "Click — the door's unlocked. A note from Gu under it: \"Don't let it happen again.\"" },
     guComing: (m) => `Patrol Gu is after you (~${m} m): get out of everyone's sight, or run`,
     edgeHint: "Past here the paper runs out — the town is behind you",
     dazed: "Seeing stars… give it a moment",

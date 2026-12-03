@@ -36,7 +36,7 @@ function baseState() {
 // Where you wake up after the page turns: beside your bed.
 export const WAKE_SPOT = { x: -7.9, y: 0, z: -7.7, yaw: Math.PI };
 
-export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [], keepsakes = [] } = {}) {
+export function createSim(physics, { startHour = DAY_START, seed = 20261202, spawn = { x: -6, y: 0, z: -5.4 }, customs = [], keepsakes = [], coins = null } = {}) {
   const sim = {
     tick: 0,
     bodiesEnabled: true,
@@ -65,6 +65,7 @@ export function createSim(physics, { startHour = DAY_START, seed = 20261202, spa
   sim.nav = buildNav(colliders, floors);
   sim.seats = collectWorldGeometry(sim.state, 0).interactables.filter((i) => i.kind === "seat");
   sim.life = createLife(sim, sim.nav, physics, { customs, keepsakes });
+  if (Number.isFinite(coins)) sim.life.player.coins = coins; // earned on earlier loops
   // The page turns at midnight (or when you go to bed): the worker builds the next day.
   sim.dayOver = false;
   const lastTick = Math.round(((DAY_END - DAY_START) * SECONDS_PER_HOUR) / TICK_DT);

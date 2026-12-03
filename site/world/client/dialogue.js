@@ -61,10 +61,18 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
     };
     const lp = getLife()?.player;
     if (!chatted.has(current.agentId)) option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
-    if (lp?.hand) option(c.actions.give(itemName(lp.hand.kind, lang)), "give", () => act({ verb: "give", target: current.agentId }));
+    // Anything you carry (hand or pockets) can be handed over from here.
+    for (const it of [lp?.hand, ...(lp?.pockets || [])].filter(Boolean)) {
+      option(c.actions.give(itemName(it.kind, lang)), "give", () => act({ verb: "give", target: current.agentId, item: it.id }));
+    }
     for (const t of lp?.topics || []) {
       const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
-      option(c.say + label, "", () => act({ verb: "say", target: current.agentId, topic: t }));
+      if (said.has(`${current.agentId}:${t}`)) continue; // told them already today
+      const who = current.agentId;
+      option(c.say + label, "", () => {
+        said.add(`${who}:${t}`);
+        act({ verb: "say", target: who, topic: t });
+      });
     }
     nextBtn.textContent = `${c.bye}${keyHint()}`;
     el.hidden = false;
@@ -73,6 +81,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
   // `quiet`: closed with Esc (you wanted the mouse back) — otherwise play resumes (onClose).
   // People who've said all they have to say today (no more "chat a bit more").
   const chatted = new Set();
+  const said = new Set(); // "agent:topic" told today
 
   // Desktop: the button also answers to E.
   const keyHint = () => (window.matchMedia?.("(pointer: coarse)")?.matches ? "" : " (E)");
@@ -110,7 +119,10 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       } else close();
     },
     close,
-    newDay: () => chatted.clear(),
+    newDay: () => {
+      chatted.clear();
+      said.clear();
+    },
     // Keyboard: the n-th option (1-based).
     choose(n) {
       const btn = optionsEl.querySelectorAll("button")[n - 1];

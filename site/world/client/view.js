@@ -35,9 +35,16 @@ export function createView(spawn = { x: -6.0, y: 0, z: -5.4, yaw: 0.15, pitch: -
   v.follow = (p, seated, dt, reducedMotion, ride = null, steering = false, face = null) => {
     const moved = Math.hypot(p.x - v.x, p.z - v.z);
     if (face && face.tick !== v.faceTick) {
-      v.yaw = face.yaw;
-      if (face.pitch !== undefined) v.pitch = face.pitch;
+      // Turned by the world (taking the cart's handle, Gu grabbing you): a quick swing, not a cut.
+      v.turn = { yaw: face.yaw, pitch: face.pitch ?? v.pitch, left: reducedMotion ? 0 : 0.3 };
       v.faceTick = face.tick;
+    }
+    if (v.turn) {
+      const k = v.turn.left <= dt ? 1 : dt / v.turn.left;
+      v.yaw += Math.atan2(Math.sin(v.turn.yaw - v.yaw), Math.cos(v.turn.yaw - v.yaw)) * k;
+      v.pitch += (v.turn.pitch - v.pitch) * k;
+      v.turn.left -= dt;
+      if (k >= 1) v.turn = null;
     }
     if (ride && !v.ride) {
       v.yaw = ride.yaw;
