@@ -88,6 +88,13 @@ export const LINES = {
   reportToGu: L("「我要报告巡逻员！」", "\"I'm reporting this to the patrol!\"", { emote: "!" }),
   takeThat: L("「吃我一推！」", "\"Take that!\"", { emote: "💢" }),
   sawThat: L("「喂！你在干什么！」", "\"Hey! What do you think you're doing!\"", { emote: "!" }),
+  // Knocked flat, back on their feet: they remember you (for a good while).
+  floored: L("「你把我撞倒了！我记住你了。」", "\"You knocked me flat! I'll remember that.\"", { emote: "💢" }),
+  flooredGrudge: L("「离我远点。」", "\"Stay away from me.\"", { emote: "💢" }),
+  // Onlookers who come over to see.
+  gawk1: L("「天哪，没事吧？」", "\"Oh my — are you all right?\"", { emote: "!" }),
+  gawk2: L("「打人了！打人了！」", "\"They hit someone!\"", { emote: "!" }),
+  gawk3: L("「我都看见了啊。」", "\"I saw that, you know.\"", { emote: "!" }),
   noiseComplaint: L("「大半夜的，安静点！」", "\"It's the middle of the night — keep it down!\"", { emote: "💢" }),
   patrolComing: L("（远处一声哨响）「哔——！谁在捣乱？」", "(a whistle in the distance) \"Phweeet! Who's making trouble?\"", { emote: "!" }),
   patrolStop: L("「站住！」", "\"Stop right there!\"", { emote: "!" }),

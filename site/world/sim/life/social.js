@@ -7,6 +7,7 @@ import { LINES } from "../lines.js";
 import { ROW_HOUSES, houseAt, houseGeometry } from "../../houses.js";
 import { BUS_DOOR } from "./agents.js";
 import { ITEM_KINDS } from "../town.js";
+import { isBlocked } from "../nav.js";
 
 const ITEM_MASS = (item) => ITEM_KINDS[item.kind]?.mass ?? 0.3;
 
@@ -163,17 +164,61 @@ export function installSocial(L) {
   // ---- shoves, throws, shouts -------------------------------------------------------------------------
   const witnesses = (x, z, except) => [...L.agents.values()].filter((o) => o.id !== except && o.mode !== "hidden" && L.canSee(o, x, z, { range: 14 }));
 
-  L.onShoved = (a) => {
-    a.grudgeUntil = sim.tick + 60 * 60;
-    L.offence("shove", a.x, a.z, 1);
+  // A shove or a blow. `hard`: one that floors them (a kick, a throw, a bike at speed) — that
+  // counts double, they hold it against you for minutes, and people come over to look.
+  L.onShoved = (a, { hard = false } = {}) => {
+    a.grudgeUntil = Math.max(a.grudgeUntil, sim.tick + 60 * (hard ? 300 : 60));
+    if (hard) {
+      a.hardGrudgeUntil = sim.tick + 60 * 300;
+      a.flooredAt = sim.tick; // they say so when they're back on their feet (onRecovered)
+    }
+    L.offence(hard ? "assault" : "shove", a.x, a.z, hard ? 2 : 1);
     L.emote(a.id, "!", 240);
     L.say(a.id, "pushed");
-    for (const o of witnesses(a.x, a.z, a.id)) {
+    const seen = witnesses(a.x, a.z, a.id);
+    for (const o of seen) {
       o.lookAt = "player";
       o.lookUntil = sim.tick + 150;
       L.emote(o.id, "!", 150);
+      // The timid don't stay to watch.
+      if (o.id === "timid" && hard && !o.errand && !o.talking) flee(o, 7);
     }
     if (a.id === "timid") flee(a, 6);
+    if (hard) gather(a, seen);
+  };
+
+  // Onlookers: the nearest few who saw it walk over (from their side), stand round and stare at
+  // you for a few seconds, say something, then go back to their day.
+  const GAWKERS = 3;
+  function gather(victim, seen) {
+    const free = seen
+      .filter((o) => !["patrol", "driver-song", "timid"].includes(o.id) && !o.errand && !o.talking && !o.onBus && !o.bodyBusy
+        && o.goal?.activity !== "sleep" && (o.gawkedAt || -1e9) < sim.tick - 60 * 20 && Math.hypot(o.x - victim.x, o.z - victim.z) < 12)
+      .sort((p, q) => Math.hypot(p.x - victim.x, p.z - victim.z) - Math.hypot(q.x - victim.x, q.z - victim.z))
+      .slice(0, GAWKERS);
+    free.forEach((o, i) => {
+      const d = Math.hypot(o.x - victim.x, o.z - victim.z) || 1;
+      const ang = Math.atan2(o.x - victim.x, o.z - victim.z) + (i - 1) * 0.5;
+      const at = [victim.x + Math.sin(ang) * 2.6, victim.z + Math.cos(ang) * 2.6];
+      if (isBlocked(L.nav, at[0], at[1])) return;
+      o.gawkedAt = sim.tick;
+      if (o.mode === "sit") o.mode = "stand";
+      L.errand(o, [{ to: { at, yaw: Math.atan2(victim.x - at[0], victim.z - at[1]) }, run: d > 6, activity: "gawk", then: (b) => {
+        b.lingerUntil = sim.tick + 60 * 6;
+        b.lookAt = "player";
+        b.lookUntil = sim.tick + 60 * 6;
+        L.say(b.id, `gawk${1 + (i % 3)}`);
+      } }]);
+    });
+  }
+
+  // Back on their feet after being floored.
+  L.onRecovered = (a) => {
+    if (!a.flooredAt || sim.tick - a.flooredAt > 60 * 30) return;
+    a.flooredAt = 0;
+    L.say(a.id, "floored");
+    a.lookAt = "player";
+    a.lookUntil = sim.tick + 60 * 4;
   };
 
   L.onHit = (a, item) => {

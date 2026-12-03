@@ -173,7 +173,7 @@ export function installVehicles(L) {
         if ((hitCooldown.get(a.id) || 0) > sim.tick) continue;
         hitCooldown.set(a.id, sim.tick + 60);
         L.bodyImpulse(a, [s.vel[0] * 22, 25, s.vel[2] * 22], "pelvis");
-        L.onShoved(a);
+        L.onShoved(a, { hard: speed > 3 });
         if (speed > CRASH_SPEED) r.lastSpeed = 99; // over the bars, below
       }
     }

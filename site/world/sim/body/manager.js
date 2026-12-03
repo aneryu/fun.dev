@@ -116,6 +116,7 @@ export function installBodies(L) {
         a.z = pp[2];
         a.yaw = e.bal.yaw;
         if (a.goal) L.reroute(a);
+        L.onRecovered?.(a);
       }
     }
   };

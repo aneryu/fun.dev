@@ -12,6 +12,7 @@ const BRAWLERS = new Set(["sunny", "cool", "drama", "painter-lin", "courier-zip"
 const SHOVE = 95; // N·s into their chest
 const KICK_MIN = 120;
 const KICK_MAX = 260;
+const HARD_BLOW = 150; // N·s: a blow that floors people (a proper kick, a throw)
 
 export function installCombat(L) {
   const { sim, physics } = L;
@@ -61,7 +62,7 @@ export function installCombat(L) {
       return;
     }
     L.bodyImpulse(a, imp, "torso");
-    L.onShoved(a); // grudge, witnesses, trouble
+    L.onShoved(a, { hard: Math.hypot(imp[0], imp[2]) >= HARD_BLOW }); // grudge, witnesses, trouble
     const f = fights.get(a.id) || { downs: 0, until: 0, nextBlow: 0 };
     f.until = sim.tick + 60 * 20;
     fights.set(a.id, f);

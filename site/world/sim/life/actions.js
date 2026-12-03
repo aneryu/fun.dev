@@ -48,7 +48,7 @@ export function installActions(L) {
       return fail("asleep");
     }
     if (sim.tick < a.grudgeUntil) {
-      reply(a.id, "grudge");
+      reply(a.id, sim.tick < (a.hardGrudgeUntil || 0) ? "flooredGrudge" : "grudge");
       return false;
     }
     return true;
@@ -118,7 +118,7 @@ export function installActions(L) {
     if (!L.player.hand) return fail("emptyHands");
     if (!a || !reachable(a.x, a.z, REACH + 0.25)) return;
     if (!awake(a)) return fail("asleep");
-    if (sim.tick < a.grudgeUntil) return reply(a.id, "grudge");
+    if (sim.tick < a.grudgeUntil) return reply(a.id, sim.tick < (a.hardGrudgeUntil || 0) ? "flooredGrudge" : "grudge");
     L.engage(a);
     L.receive(a, L.items.get(L.player.hand)); // story + generic reactions (social.js)
   }

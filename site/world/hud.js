@@ -42,11 +42,15 @@ export function createHud({ bubblesEl, coinEl, handLabelEl, pocketsEl, toastEl, 
     // Trouble: 1–3 whistles while it lasts, shaking while Gu is chasing you.
     trouble(level, chased, label) {
       if (!troubleEl) return;
-      const k = `${level}:${chased}`;
+      const k = `${level}:${chased}:${label}`;
       if (k === troubleKey) return;
+      const prev = Number(troubleKey.split(":")[0]) || 0;
       troubleKey = k;
       troubleEl.hidden = level === 0;
-      troubleEl.textContent = "◆".repeat(level);
+      // The diamonds say how bad; the words say what it means (the first time it goes up, the
+      // explanation also shows as a toast).
+      troubleEl.textContent = `${"◆".repeat(level)} ${label}`;
+      if (level > prev) this.toast(label, 3500);
       troubleEl.title = label;
       troubleEl.setAttribute("aria-label", label);
       troubleEl.classList.toggle("chased", chased);

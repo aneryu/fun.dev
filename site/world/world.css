@@ -892,7 +892,10 @@ body {
 .trouble-badge {
   background: var(--ink);
   color: var(--yellow);
-  letter-spacing: 2px;
+  max-width: min(44vw, 26rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .trouble-badge.chased {

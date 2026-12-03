@@ -307,3 +307,26 @@ test("getting on a bike from a bench stands you up first; the cart can be taken 
   const c2 = sim.physics.vehicleState("cart-1").pos;
   assert.ok(c2[0] - c[0] > 1.5, `pushed it along (${(c2[0] - c[0]).toFixed(2)} m)`);
 });
+
+test("a hard kick in front of people: it counts double, onlookers come over, the victim remembers", async () => {
+  const { sim, L, ticks, until, faceAgent } = await day();
+  until(12.1);
+  faceAgent("sunny");
+  const before = L.trouble.points;
+  L.act({ verb: "kick", charge: 1 });
+  const a = L.agent("sunny");
+  assert.ok(a.hardGrudgeUntil > sim.tick, "holds it against you");
+  const seen = L.trouble.points - before;
+  const gawkers = new Set();
+  let floored = false;
+  const seenBubble = (e) => e.type === "bubble" && e.key === "floored" && e.agent === "sunny";
+  for (let i = 0; i < 60 * 15; i++) {
+    ticks(1);
+    for (const o of L.agents.values()) if (o.goal?.activity === "gawk") gawkers.add(o.id);
+    if (L.events.some(seenBubble)) floored = true;
+  }
+  // (At 12:06 Detective Holmes is in sight of the café terrace.)
+  assert.equal(seen, 2, "a floored victim counts double");
+  assert.ok(gawkers.size >= 1, "someone comes over to look");
+  assert.ok(floored, "back up, they say you knocked them flat");
+});

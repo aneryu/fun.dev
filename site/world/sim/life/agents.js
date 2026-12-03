@@ -119,7 +119,7 @@ export function installAgents(L) {
   L.runSchedules = () => {
     const hour = L.hour();
     for (const a of L.agents.values()) {
-      if (a.id === "driver-song" || a.id === "patrol" || a.errand || a.talking) continue;
+      if (a.id === "driver-song" || a.id === "patrol" || a.errand || a.talking || sim.tick < (a.lingerUntil || 0)) continue;
       let idx = -1;
       for (let i = 0; i < a.plan.length; i++) if (a.plan[i].at <= hour) idx = i;
       if (idx === a.entry || idx < 0) continue;
