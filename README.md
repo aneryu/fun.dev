@@ -59,7 +59,8 @@ npm run vendor:jolt    # copies dist/jolt-physics.wasm.{js,wasm} + LICENSE into 
 
 Because the page compiles WebAssembly and (in production) starts its worker from a same-origin
 `blob:` shim that imports the real worker from `static.fun.dev`, `site/_headers` allows
-`'wasm-unsafe-eval'` in `script-src` and `blob:` in `worker-src`.
+`'wasm-unsafe-eval'` in `script-src`, and `blob:` plus `https://static.fun.dev` in `worker-src`
+(a module worker's own imports are checked as worker scripts).
 
 ## Deployment
 

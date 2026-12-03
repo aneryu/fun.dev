@@ -7,7 +7,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self' https://static.fun.dev; script-src 'self' 'wasm-unsafe-eval' https://static.fun.dev https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; connect-src 'self' https://static.fun.dev https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; frame-src 'none'; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self' https://static.fun.dev; script-src 'self' 'wasm-unsafe-eval' https://static.fun.dev https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; connect-src 'self' https://static.fun.dev https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; frame-src 'none'; worker-src 'self' blob: https://static.fun.dev
 
 /favicon.svg
   Cache-Control: public, max-age=86400
