@@ -65,7 +65,8 @@ export function installCombat(L) {
     const hard = Math.hypot(imp[0], imp[2]) >= HARD_BLOW;
     L.events.push({ type: "impact", hard }); // the page gives the camera a jolt
     L.onShoved(a, { hard }); // grudge, witnesses, trouble
-    const f = fights.get(a.id) || { downs: 0, until: 0, nextBlow: 0 };
+    // (A brawler gets their feet back under them before hitting back: a beat, not instantly.)
+    const f = fights.get(a.id) || { downs: 0, until: 0, nextBlow: sim.tick + 60 * 1.2 };
     f.until = sim.tick + 60 * 20;
     fights.set(a.id, f);
   }
@@ -150,7 +151,17 @@ export function installCombat(L) {
         const tx = p.x + fx * 0.7;
         const tz = p.z + fz * 0.7;
         const pp = e.rd.pelvisPos();
-        e.rd.push([(tx - pp[0]) * 6, 0, (tz - pp[2]) * 6], "torso");
+        if (Math.hypot(pp[0] - p.x, pp[2] - p.z) > 2.2) {
+          // You walked off without them: the collar's out of your hand.
+          L.player.collar = null;
+          L.fail("slipped");
+          return;
+        }
+        // Pulled along hard enough to keep up with a walk (stronger the further they lag).
+        const gap = Math.hypot(tx - pp[0], tz - pp[2]);
+        const k = 6 + gap * 10;
+        e.rd.push([(tx - pp[0]) * k, 0, (tz - pp[2]) * k], "torso");
+        e.rd.push([(tx - pp[0]) * k * 0.5, 0, (tz - pp[2]) * k * 0.5], "pelvis");
         e.bal.disturb?.();
         // They are where their body is (so it isn't rebuilt back at their old spot mid-drag).
         a.x = pp[0];

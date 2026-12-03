@@ -8,17 +8,17 @@ const carrying = (l, kind) => l.player.hand?.kind === kind || l.player.pockets.s
 
 const LEADS = [
   // Holding a story thing: who wants it (these come first — you're in the middle of something).
-  { id: "haveEnvelope", when: (h, l) => carrying(l, "envelope") && !l.flags.B },
-  { id: "havePencil", when: (h, l) => carrying(l, "pencil") },
-  { id: "haveKeys", when: (h, l) => carrying(l, "keys") && !l.flags.D },
-  { id: "haveCoffee", when: (h, l) => carrying(l, "coffee") && !l.flags.A },
-  { id: "haveBread", when: (h, l) => (carrying(l, "croissant") || carrying(l, "breadBag")) && !l.flags.C && h < 14.5 },
+  { id: "haveEnvelope", targets: ["agent:gloomy", "agent:courier-zip"], when: (h, l) => carrying(l, "envelope") && !l.flags.B },
+  { id: "havePencil", targets: ["agent:exact", "agent:detective-holmes"], when: (h, l) => carrying(l, "pencil") },
+  { id: "haveKeys", targets: ["agent:courier-zip"], when: (h, l) => carrying(l, "keys") && !l.flags.D },
+  { id: "haveCoffee", targets: ["agent:driver-song"], when: (h, l) => carrying(l, "coffee") && !l.flags.A },
+  { id: "haveBread", targets: ["agent:painter-lin"], when: (h, l) => (carrying(l, "croissant") || carrying(l, "breadBag")) && !l.flags.C && h < 14.5 },
   // The first thing: your bike's outside the door.
-  { id: "bike", when: (h, l, s) => !s.rode },
-  { id: "A", when: (h, l) => !l.flags.A && h >= 7 && h < 9.65 },
-  { id: "B", when: (h, l) => !l.flags.B && h >= 10.17 && h < 15.33 },
-  { id: "C", when: (h, l) => !l.flags.C && h >= 9 && h < 14.5 },
-  { id: "D", when: (h, l) => !l.flags.D && ((h >= 13.17 && h < 17.5) || (h >= 19.5 && h < 22)) },
+  { id: "bike", targets: ["vehicle:bike-1"], when: (h, l, s) => !s.rode && !Object.values(l.flags).some(Boolean) },
+  { id: "A", targets: ["agent:barista-milo"], when: (h, l) => !l.flags.A && h >= 7 && h < 9.65 },
+  { id: "B", targets: ["item:envelope"], when: (h, l) => !l.flags.B && h >= 10.17 && h < 15.33 },
+  { id: "C", targets: ["agent:painter-lin"], when: (h, l) => !l.flags.C && h >= 9 && h < 14.5 },
+  { id: "D", targets: ["item:keys"], when: (h, l) => !l.flags.D && ((h >= 13.17 && h < 17.5) || (h >= 19.5 && h < 22)) },
   { id: "night", when: (h) => h >= 21 || h < 6 },
   { id: "toys", when: () => true },
 ];
@@ -46,6 +46,11 @@ export function createLeads({ el, reducedMotion }) {
         hideAt = now + 12000;
       }
       if (!el.hidden && now > hideAt) el.hidden = true;
+    },
+    // What the current lead is about (pins drawn over them in the world): "agent:id", "item:id",
+    // "vehicle:id".
+    targets() {
+      return LEADS.find((x) => x.id === current)?.targets || [];
     },
     // Show the current one again (help key / tapping the clock).
     show(now) {

@@ -13,7 +13,7 @@ import { ITEM_KINDS } from "../sim/town.js";
 // Things that tumble are drawn as oriented boxes (cardboard boxes and their pieces).
 const BOXY = new Set(["crate", "bigCrate", "shard"]);
 
-export function buildFrame({ view, aspect, env, time, state, life, bodyMap, renderer, staticLayer, talkingTo, splashes = [], focus = null, hands = null, now = 0, charge = 0, blocking = false }) {
+export function buildFrame({ view, aspect, env, time, state, life, bodyMap, renderer, staticLayer, talkingTo, splashes = [], focus = null, pins = [], hands = null, now = 0, charge = 0, blocking = false }) {
   const cam = view.fullCamera(aspect, 62);
   const d = new WorldDrawing(WORLD_LOOK, cam, time, env, { realShadows: renderer.realShadows, shadowSize: renderer.shadowSize });
   d.part = "dynamic";
@@ -26,6 +26,28 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
     drawPlay(d, life, splashes);
     drawSheets(d, life.soft);
     for (const v of life.vehicles || []) (v.kind === "bike" ? drawBike : drawCart)(d, v);
+  }
+  // The current lead's people / things: an orange pin high over them, visible across town.
+  for (const t of pins) {
+    const [kind, id] = t.split(":");
+    let at = null;
+    if (kind === "agent") {
+      const a = life?.agents.find((x) => x.id === id && x.mode !== "hidden");
+      if (a) at = [a.x, a.y + 2.35, a.z];
+    } else if (kind === "item") {
+      const it = life?.items.find((x) => x.id === id && x.holder === null);
+      const b = it && bodyMap.get(id);
+      if (b) at = [b[0], b[1] + 1.1, b[2]];
+    } else if (kind === "vehicle") {
+      const v = life?.vehicles?.find((x) => x.id === id);
+      if (v && life.player.bike !== id) at = [v.pos[0], v.pos[1] + 1.4, v.pos[2]];
+    }
+    if (!at) continue;
+    const bob = view.reducedMotion ? 0 : Math.sin(time * 3) * 0.05;
+    const tip = [at[0], at[1] + bob, at[2]];
+    const r = cam.right;
+    d.stroke([[tip[0] - r[0] * 0.14, tip[1] + 0.26, tip[2] - r[2] * 0.14], tip, [tip[0] + r[0] * 0.14, tip[1] + 0.26, tip[2] + r[2] * 0.14]], { width: 2.4, color: PALETTE.orange, wobble: 0 });
+    d.ball([tip[0], tip[1] + 0.38, tip[2]], 0.07, { fill: PALETTE.orange }, { width: 0.6 });
   }
   // What E would act on: a thin orange ring round it (zone fixtures like doors and boards
   // and people are obvious; this is for things you can pick up or ride).
@@ -82,6 +104,14 @@ function drawProps(d, bodyMap, life, view) {
       if (squash) drawSquashBall(d, squash, view);
       else if (BOXY.has(it.kind)) drawCrate(d, [b[0], b[1], b[2]], [b[3], b[4], b[5], b[6]], ITEM_KINDS[it.kind].size);
       else drawItem(d, it.kind, [b[0], b[1], b[2]], yawOfQuat(b[3], b[4], b[5], b[6]));
+      // Something lost lying about (envelope, pencil, keys): a small orange "!" pin above it and a
+      // ring on the ground, so a 2 cm pencil can be found from across the plaza.
+      if (it.marker && it.holder === null) {
+        const top = [b[0], b[1] + 0.85, b[2]];
+        d.stroke([top, [b[0], b[1] + 0.45, b[2]]], { width: 2.2, color: PALETTE.orange, wobble: 0 });
+        d.ball([b[0], b[1] + 0.33, b[2]], 0.045, { fill: PALETTE.orange }, { width: 0.6 });
+        d.stroke(d.ringPoints([b[0], b[1] + 0.01, b[2]], 0.28, [1, 0, 0], [0, 0, 1], 24), { width: 1, color: PALETTE.orange, wobble: 0 });
+      }
       continue;
     }
     if (it.holder === "board" && it.kind === "keys") {

@@ -116,6 +116,7 @@ export function installStory(L) {
         // Getting up from the café chair, the keys slide out of his pocket.
         if (inBag("keys", "courier-zip")) {
           L.dropItem(L.items.get("keys"), [a.x + 0.15, 0.35, a.z - 0.25], [0, 0, 0]);
+          L.items.get("keys").marker = "!"; // the glint under the chair
         }
         break;
       case "glint":

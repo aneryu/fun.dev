@@ -166,8 +166,9 @@ export function installActions(L) {
   // ---- places -----------------------------------------------------------------------------------
   function atCounter() {
     const p = L.playerPos();
-    if (Math.hypot(p.x - CAFE_COUNTER.serve[0], p.z - CAFE_COUNTER.serve[1]) > 1.1) return fail("notAtCounter");
-    if (!reachable(CAFE_COUNTER.at[0], CAFE_COUNTER.at[1], 1.6)) return false;
+    // From any side of the counter (Milo leans over): just be within arm's reach of it.
+    void p;
+    if (!reachable(CAFE_COUNTER.at[0], CAFE_COUNTER.at[1], 1.9)) return false;
     const milo = L.agent("barista-milo");
     const minding = milo.goal?.activity === "work" && !milo.errand && Math.hypot(milo.x - PLACES.cafeCounter.at[0], milo.z - PLACES.cafeCounter.at[1]) < 0.8;
     if (!minding) return fail("nobodyAtCounter");
@@ -204,6 +205,7 @@ export function installActions(L) {
     if (pencil && pencil.holder === "sculpture") {
       // Out of the vane slot, off the plinth's north edge onto the paving (not onto the plinth).
       L.dropItem(pencil, [11.0, 1.6, -6.95], [-0.3, 0.8, 1.4]);
+      pencil.marker = "?"; // tiny on the paving: a "?" over it, like the envelope
       L.events.push({ type: "notice", key: "somethingFell" });
       const holmes = L.agent("detective-holmes");
       if (L.canSee(holmes, 11.0, -7.6)) L.say("detective-holmes", "holmesPencil");

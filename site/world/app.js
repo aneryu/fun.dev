@@ -436,6 +436,11 @@ export async function bootWorld() {
           }
           if (e.type === "patrolGaveUp") hud.toast(c.patrolGaveUp, 3500);
           if (e.type === "dazed") hud.toast(c.dazed, 3500);
+          if (e.type === "knockedDown" && e.by) {
+            const who = NPC_BY_ID.get(e.by);
+            const name = who?.character?.name?.[lang] || who?.character?.name?.zh || e.by;
+            hud.toast(c.knockedBy(name), 3000);
+          }
           if (e.type === "notice") hud.toast(c.notice[e.key] || e.key, 3500);
           if (e.type === "sound" && e.name === "shout") hud.toast(c.youShout, 1500);
           if (e.type === "impact") view.shake = { at: performance.now(), amp: e.hard ? 1 : 0.45 };
@@ -503,6 +508,7 @@ export async function bootWorld() {
       talkingTo: dialogue.talkingTo,
       splashes: splashes.filter((s) => s.until > performance.now()),
       focus,
+      pins: leads.targets(),
       hands,
       now: nowS(),
       charge: throwFrom === null ? 0 : (performance.now() - throwFrom) / 1000,

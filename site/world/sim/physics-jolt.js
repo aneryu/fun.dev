@@ -8,7 +8,12 @@ export const LAYER_RAGDOLL = 2; // body parts: hit scenery, props and you, not e
 const LAYER_SOFT = 3; // cloth and balloons: hit everything solid, and your body proxy
 const LAYER_PROXY = 4; // a kinematic stand-in for you that only soft things feel
 const LAYER_CHARACTER = 5; // what your (virtual) character sweeps against: solid things only
-const NUM_LAYERS = 6;
+// Small light things (cups, envelopes, pencils, cardboard pieces): they hit the world and each
+// other but your character walks over them — a capsule standing on an envelope can be flung
+// skywards by the solver (playtest round 6: launched ~80 m).
+const LAYER_DEBRIS = 6;
+const NUM_LAYERS = 7;
+const DEBRIS_MASS = 2; // kg: below this a loose item is debris
 
 export const GRAVITY = -15;
 export const PLAYER_RADIUS = 0.36;
@@ -28,6 +33,7 @@ export function createJoltPhysics(Jolt) {
   pairFilter.EnableCollision(LAYER_MOVING, LAYER_RAGDOLL);
   for (const l of [LAYER_STATIC, LAYER_MOVING, LAYER_RAGDOLL, LAYER_PROXY]) pairFilter.EnableCollision(LAYER_SOFT, l);
   for (const l of [LAYER_STATIC, LAYER_MOVING, LAYER_RAGDOLL]) pairFilter.EnableCollision(LAYER_CHARACTER, l);
+  for (const l of [LAYER_STATIC, LAYER_MOVING, LAYER_RAGDOLL, LAYER_SOFT, LAYER_DEBRIS]) pairFilter.EnableCollision(LAYER_DEBRIS, l);
   const bpStatic = new Jolt.BroadPhaseLayer(0);
   const bpMoving = new Jolt.BroadPhaseLayer(1);
   const bpInterface = new Jolt.BroadPhaseLayerInterfaceTable(NUM_LAYERS, 2);
@@ -37,6 +43,7 @@ export function createJoltPhysics(Jolt) {
   bpInterface.MapObjectToBroadPhaseLayer(LAYER_SOFT, bpMoving);
   bpInterface.MapObjectToBroadPhaseLayer(LAYER_PROXY, bpMoving);
   bpInterface.MapObjectToBroadPhaseLayer(LAYER_CHARACTER, bpMoving);
+  bpInterface.MapObjectToBroadPhaseLayer(LAYER_DEBRIS, bpMoving);
   const settings = new Jolt.JoltSettings();
   settings.mMaxWorkerThreads = 0;
   settings.mObjectLayerPairFilter = pairFilter;
@@ -266,7 +273,7 @@ export function createJoltPhysics(Jolt) {
 
     addDynamicBox(id, center, size, mass = 20, vel = null, gravityFactor = 1) {
       const half = size.map((v) => Math.max(0.02, v / 2));
-      const bodyId = createBody(boxShape(half), center, null, Jolt.EMotionType_Dynamic, LAYER_MOVING, (cs) => {
+      const bodyId = createBody(boxShape(half), center, null, Jolt.EMotionType_Dynamic, mass < DEBRIS_MASS ? LAYER_DEBRIS : LAYER_MOVING, (cs) => {
         cs.mOverrideMassProperties = Jolt.EOverrideMassProperties_CalculateInertia;
         cs.mMassPropertiesOverride.mMass = mass;
         cs.mFriction = 0.6;

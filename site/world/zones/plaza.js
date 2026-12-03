@@ -86,8 +86,6 @@ export const plazaZone = {
             {
               id: "cafe-croissant",
               kind: "act",
-              // From the customer's side of the counter (sim/life/actions.js atCounter()).
-              near: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
               pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] - 0.35],
               radius: 2.4,
               size: 0.45,
@@ -97,21 +95,8 @@ export const plazaZone = {
               },
             },
             {
-              // From anywhere else: where to stand to be served.
-              id: "cafe-order-here",
-              kind: "act",
-              notNear: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
-              pos: [CAFE_COUNTER.at[0], CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1]],
-              radius: 2.6,
-              size: 0.6,
-              label: { zh: "点单请到柜台东边（米洛面前）", en: "Order from the east side (in front of Milo)" },
-              onInteract() {},
-            },
-            {
               id: "cafe-coffee",
               kind: "act",
-              // From the customer's side of the counter (sim/life/actions.js atCounter()).
-              near: [CAFE_COUNTER.serve[0], CAFE_COUNTER.serve[1], 1.05],
               pos: [CAFE_COUNTER.at[0] + 0.2, CAFE_COUNTER.top + 0.05, CAFE_COUNTER.at[1] + 0.35],
               radius: 2.4,
               size: 0.45,

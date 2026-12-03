@@ -35,7 +35,7 @@ export function installPlayerBody(L) {
         const p = L.playerPos();
         if (it) L.dropItem(it, [p.x, p.y + 1.0, p.z], [impulse[0] / 30, 1.5, impulse[1] / 30]);
       }
-      L.events.push({ type: "knockedDown" });
+      L.events.push({ type: "knockedDown", by: from?.id || null });
       if (pb.knocks >= 3) {
         pb.dazedUntil = sim.tick + 60 * 6;
         pb.knocks = 0;
