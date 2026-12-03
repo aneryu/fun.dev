@@ -92,6 +92,7 @@ export const LINES = {
   floored: L("「你把我撞倒了！我记住你了。」", "\"You knocked me flat! I'll remember that.\"", { emote: "💢" }),
   flooredGrudge: L("「离我远点。」", "\"Stay away from me.\"", { emote: "💢" }),
   // Onlookers who come over to see.
+  calledOver: L("「叫我吗？什么事？」", "\"You called? What is it?\"", { emote: "?" }),
   gawk1: L("「天哪，没事吧？」", "\"Oh my — are you all right?\"", { emote: "!" }),
   gawk2: L("「打人了！打人了！」", "\"They hit someone!\"", { emote: "!" }),
   gawk3: L("「我都看见了啊。」", "\"I saw that, you know.\"", { emote: "!" }),
@@ -152,6 +153,35 @@ export const LINES = {
   "talk:detective-holmes": L("「风向标下面丢了一支铅笔。线索在风里。」", "\"A pencil went missing by the wind sculpture. The clue is in the wind.\""),
   "talk:wizard-mira": L("「我在练习让鸭子飘起来的咒语。」", "\"I'm practising a spell to float the duck.\""),
   "talk:astro-nova": L("「晚上九点来高台，我给你看星星。」", "\"Come to the terrace at nine; I'll show you the stars.\""),
+  // "Chat a bit more": two more lines each, then they've said their piece. They point at things
+  // you could go and do.
+  "chat:barista-milo:1": L("「宋师傅每天都点美式，每天都没空来拿，每天都凉掉。」", "\"Mr. Song orders an Americano every day, never has time to fetch it, and every day it goes cold.\""),
+  "chat:barista-milo:2": L("「门口那些纸箱是送货剩下的，你要是想踢就踢吧，反正要扔。」", "\"Those boxes by the door are from a delivery. Kick them if you like — they're going out anyway.\""),
+  "chat:courier-zip:1": L("「我老是丢东西。信、钥匙……昨天把自己也弄丢了一回。」", "\"I lose things. Letters, keys… yesterday I lost myself for a bit.\""),
+  "chat:courier-zip:2": L("「骑车别撞墙。我试过，墙赢了。」", "\"Don't ride into walls on that bike. I tried. The wall won.\""),
+  "chat:driver-song:1": L("「下午两点四十那班我总犯困……按喇叭把鸭子吓得够呛。」", "\"I always nod off on the 14:40 run… the horn gives the duck a fright.\""),
+  "chat:driver-song:2": L("「有咖啡就好了。热的。」", "\"A coffee would do it. A hot one.\""),
+  "chat:exact:1": L("「有人在公告栏上乱贴东西。我记下来了。」", "\"Someone's been putting things up on the noticeboard. I've made a note.\""),
+  "chat:exact:2": L("「你知道巡逻员老顾的电话吗？我知道。」", "\"Do you know Patrol Gu's number? I do.\""),
+  "chat:gloomy:1": L("「我在等一封信。蓝色的。等了很久了。」", "\"I'm waiting for a letter. A blue one. It's been a while.\""),
+  "chat:gloomy:2": L("「要是批了假，我就去海边。带上游泳圈。」", "\"If my leave comes through, I'm going to the sea. With a swim ring.\""),
+  "chat:painter-lin:1": L("「鸭子只肯在池塘中间转圈，我只能画一个黄点。」", "\"The duck just circles in the middle of the pond. All I can paint is a yellow dot.\""),
+  "chat:painter-lin:2": L("「它喜欢面包屑……可我出门总忘带。」", "\"It loves breadcrumbs… and I always forget to bring any.\""),
+  "chat:cool:1": L("「站台的刹车声每小时一次。我数过。」", "\"The bus brakes once an hour at the stop. I've counted.\""),
+  "chat:cool:2": L("「你推我也行，我不倒。……大概。」", "\"You can shove me. I won't go over. …Probably.\""),
+  "chat:sunny:1": L("「池塘只到膝盖！下去走走，凉快。」", "\"The pond's only knee-deep! Go for a wade, it's lovely.\""),
+  "chat:sunny:2": L("「我们来打水仗吧？池塘边能灌水气球。」", "\"Water fight? You can fill balloons at the pond.\""),
+  "chat:drama:1": L("「这个小镇的每一天都一模一样……你没发觉吗？」", "\"Every day in this town is exactly the same… haven't you noticed?\""),
+  "chat:drama:2": L("「除非有人改变了什么。比如你。」", "\"Unless somebody changes something. Like you.\""),
+  "chat:timid:1": L("「上次有人在街上打架……我躲了一下午。」", "\"Last time someone fought in the street… I hid all afternoon.\""),
+  "chat:timid:2": L("「你、你不会推我吧？」", "\"You — you won't push me, will you?\""),
+  "chat:detective-holmes:1": L("「风向雕塑转得太勤了。有东西卡在叶片里。」", "\"The wind sculpture turns too often. Something's stuck in its vanes.\""),
+  "chat:detective-holmes:2": L("「拨它一下。真相会自己掉出来。」", "\"Give it a spin. The truth will drop out by itself.\""),
+  "chat:wizard-mira:1": L("「咒语还差一点。鸭子没飘起来，倒是有个纸箱飘了。在池塘里。」", "\"The spell's not quite there. The duck didn't float — a cardboard box did. In the pond.\""),
+  "chat:wizard-mira:2": L("「钥匙就不行，一放进水里就沉。」", "\"Keys won't, though. In the water they sink.\""),
+  "chat:astro-nova:1": L("「那个星座像一只鸭子。九点以后才看得见。」", "\"There's a constellation shaped like a duck. Only after nine.\""),
+  "chat:astro-nova:2": L("「高台的长椅视野最好。早点去占座。」", "\"The terrace bench has the best view. Get there early.\""),
+  chatDone: L("「就这些啦。」", "\"That's about it.\""),
 };
 
 // How each topic reads on the "say…" buttons.

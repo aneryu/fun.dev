@@ -23,6 +23,7 @@ import { createDialogue } from "./client/dialogue.js";
 import { createChrome } from "./client/chrome.js";
 import { buildFrame } from "./client/frame.js";
 import { createHands } from "./client/hands.js";
+import { createLeads } from "./client/leads.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -253,6 +254,7 @@ export async function bootWorld() {
     onMove: () => sim?.input({ ...input.move(), yaw: view.yaw, pitch: view.pitch, frozen: false }),
   });
   const actionBar = createActionBar({ el: dom.actions, isTouch, onAction });
+  const leads = createLeads({ el: $("lead"), reducedMotion });
 
   dom.enterBtn.addEventListener("click", () => {
     chrome.start();
@@ -422,6 +424,7 @@ export async function bootWorld() {
         saveKeepsakes(ks);
       }
       hud.trouble(life.trouble.level, life.trouble.chased, c.trouble[life.trouble.level]);
+      leads.update(life, snap.hour, sim.days, performance.now(), (id) => c.leads[id], chrome.started && !pageTurning);
       wetEl.hidden = !life.play.wet;
       if (life.play.riding) hud.toast(c.riding, 600);
     }

@@ -262,6 +262,33 @@ export function installSocial(L) {
       if (a.id === "timid" && d < 10) flee(a, 5);
     }
     if (nearest) L.say(nearest.a.id, nearest.a.id === "exact" ? "exactNoise" : nearest.a.goal?.activity === "sleep" ? "wokenUp" : "startled");
+    // The nearest free person who heard (and isn't already beside you) comes over to see what
+    // you want.
+    const eligible = (o) => !["patrol", "driver-song", "timid", "exact"].includes(o.id) && o.mode !== "hidden" && !o.errand && !o.talking && !o.onBus && !o.bodyBusy
+      && o.goal?.activity !== "sleep" && o.goal?.activity !== "work" && o.goal?.activity !== "drive" && sim.tick > (o.calledAt || -1e9) + 60 * 30
+      && L.canHear(p.x, p.z, o.x, o.z, range);
+    const n = [...L.agents.values()]
+      .map((o) => ({ o, d: Math.hypot(o.x - p.x, o.z - p.z) }))
+      .filter(({ o, d }) => d > 2.5 && d < 12 && eligible(o))
+      .sort((x, y) => x.d - y.d || (x.o.id < y.o.id ? -1 : 1))[0]?.o;
+    const free = Boolean(n);
+    if (free && L.trouble.level < 2) {
+      // A free spot 1.6 m from you on their side (or round a bit if that's blocked).
+      const base = Math.atan2(n.x - p.x, n.z - p.z);
+      const at = [0, 0.7, -0.7, 1.4, -1.4]
+        .map((da) => [p.x + Math.sin(base + da) * 1.6, p.z + Math.cos(base + da) * 1.6])
+        .find((c) => !isBlocked(L.nav, c[0], c[1]));
+      if (at) {
+        n.calledAt = sim.tick;
+        if (n.mode === "sit") n.mode = "stand";
+        L.errand(n, [{ to: { at, yaw: Math.atan2(p.x - at[0], p.z - at[1]) }, activity: "called", then: (b) => {
+          b.lingerUntil = sim.tick + 60 * 5;
+          b.lookAt = "player";
+          b.lookUntil = sim.tick + 60 * 5;
+          L.say(b.id, "calledOver");
+        } }]);
+      }
+    }
     if (L.canHear(p.x, p.z, L.duck.x, L.duck.z, 14)) L.startleDuck(0.15);
   };
 

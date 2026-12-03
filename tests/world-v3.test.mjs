@@ -330,3 +330,35 @@ test("a hard kick in front of people: it counts double, onlookers come over, the
   assert.ok(gawkers.size >= 1, "someone comes over to look");
   assert.ok(floored, "back up, they say you knocked them flat");
 });
+
+test("chatting: two more lines each, then they've said their piece; a shout calls someone over", async () => {
+  const { sim, L, ticks, until, faceAgent } = await day();
+  until(10.5);
+  faceAgent("sunny", 1.4);
+  const replies = [];
+  const collect = () => {
+    for (const e of L.events) if (e.type === "reply" && e.agent === "sunny") replies.push(e.key);
+    L.events.length = 0;
+  };
+  L.act({ verb: "talk", target: "sunny" });
+  collect();
+  L.act({ verb: "chat", target: "sunny" });
+  collect();
+  L.act({ verb: "chat", target: "sunny" });
+  collect();
+  L.act({ verb: "chat", target: "sunny" });
+  collect();
+  assert.deepEqual(replies.slice(1), ["chat:sunny:1", "chat:sunny:2", "chatDone"]);
+  L.act({ verb: "endTalk" });
+
+  // Somewhere with people about, out of arm's reach: shout.
+  const p = L.playerPos();
+  sim.physics.teleportPlayer(p.x + 4, 0.05, p.z);
+  ticks(3);
+  L.act({ verb: "shout" });
+  const coming = [...L.agents.values()].find((a) => a.goal?.activity === "called");
+  assert.ok(coming, "someone heads over to see what you want");
+  ticks(60 * 10);
+  const q = L.playerPos();
+  assert.ok(Math.hypot(coming.x - q.x, coming.z - q.z) < 2.4, `${coming.id} came over`);
+});

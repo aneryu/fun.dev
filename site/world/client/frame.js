@@ -33,6 +33,26 @@ export function buildFrame({ view, aspect, env, time, state, life, bodyMap, rend
     const r = (focus.size ?? 0.3) * 0.95 + 0.06;
     d.stroke(d.ringPoints(focus.pos, r, cam.right, cam.up, 32), { width: 1.1, color: PALETTE.orange, wobble: 0.4 });
   }
+  // Winding up a throw: where it will go (same numbers as sim/life/actions.js release()).
+  if (charge > 0 && life?.player.hand) {
+    const held = life.player.hand;
+    const at = bodyMap.get(held.id);
+    const def = ITEM_KINDS[held.kind];
+    if (at && def) {
+      const sp = Math.min(3 + Math.min(1, charge) * 8, 14 / Math.sqrt(Math.max(0.3, def.mass ?? 1)));
+      const f = view.forward();
+      const v = [f[0] * sp, f[1] * sp + 2.0, f[2] * sp];
+      const g = 9.81 * (def.tags?.includes("light") ? 0.35 : 1);
+      const pts = [];
+      for (let t = 0; t < 2.2; t += 0.06) {
+        const q = [at[0] + v[0] * t, at[1] + v[1] * t - 0.5 * g * t * t, at[2] + v[2] * t];
+        if (q[1] < 0) break;
+        pts.push(q);
+      }
+      // Dashes, so it reads as a guide rather than a thing.
+      for (let i = 2; i + 1 < pts.length; i += 2) d.stroke([pts[i], pts[i + 1]], { width: 0.9, color: PALETTE.orange, wobble: 0 });
+    }
+  }
   // Your hands (and the thing in them), last so they sit in front.
   if (hands && life) {
     const held = life.player.hand;

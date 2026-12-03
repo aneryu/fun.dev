@@ -1,0 +1,48 @@
+// Something to do right now: one short lead at a time, pinned under the clock for a few seconds
+// when you start and whenever it changes (a chain done, its window opening or closing). Not a
+// journal — it never lists, never remembers, and it's always something you could do *now*.
+// The windows follow docs/town-day-script.md §6.
+
+const LEADS = [
+  // The first thing: your bike's outside the door.
+  { id: "bike", when: (h, l, s) => !s.rode },
+  { id: "A", when: (h, l) => !l.flags.A && h >= 7 && h < 9.65 },
+  { id: "B", when: (h, l) => !l.flags.B && h >= 10.17 && h < 15.33 },
+  { id: "C", when: (h, l) => !l.flags.C && h >= 9 && h < 14.5 },
+  { id: "D", when: (h, l) => !l.flags.D && ((h >= 13.17 && h < 17.5) || (h >= 19.5 && h < 22)) },
+  { id: "night", when: (h) => h >= 21 || h < 6 },
+  { id: "toys", when: () => true },
+];
+
+export function createLeads({ el, reducedMotion }) {
+  const seen = { rode: false, day: null };
+  let current = null;
+  let hideAt = 0;
+  return {
+    // Call every frame. `text(id)` gives the words in the current language.
+    update(life, hour, day, now, text, started) {
+      if (!el || !life || !started) return;
+      if (day !== seen.day) {
+        seen.day = day;
+        seen.rode = false;
+        current = null;
+      }
+      if (life.player.bike) seen.rode = true;
+      const lead = LEADS.find((x) => x.when(hour, life, seen));
+      if (lead.id !== current) {
+        current = lead.id;
+        el.textContent = text(lead.id);
+        el.hidden = false;
+        el.classList.toggle("calm", reducedMotion);
+        hideAt = now + 12000;
+      }
+      if (!el.hidden && now > hideAt) el.hidden = true;
+    },
+    // Show the current one again (help key / tapping the clock).
+    show(now) {
+      if (!el || !current) return;
+      el.hidden = false;
+      hideAt = now + 12000;
+    },
+  };
+}

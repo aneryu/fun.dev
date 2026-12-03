@@ -113,6 +113,16 @@ export function installActions(L) {
     reply(a.id, LINES[key] ? key : `talk:${a.id}`);
   }
 
+  // A bit more chat: their next line (two each, per day), then they've said their piece.
+  function chat(agentId) {
+    const a = L.agent(agentId);
+    if (!talkable(a)) return;
+    L.engage(a);
+    a.chatted = (a.chatted || 0) + 1;
+    const key = `chat:${a.id}:${a.chatted}`;
+    reply(a.id, LINES[key] ? key : "chatDone");
+  }
+
   function give(agentId) {
     const a = L.agent(agentId);
     if (!L.player.hand) return fail("emptyHands");
@@ -246,6 +256,7 @@ export function installActions(L) {
         // Holding someone by the collar: throw them instead.
         if (L.throwCollared()) return;
         return release(Math.min(11, 3 + msg.charge * 8), msg.yaw, msg.pitch);
+      case "chat": return chat(msg.target);
       case "shove": return L.shove();
       case "kick": return L.kick(msg.charge || 0);
       case "block": return L.setBlock(msg.on);

@@ -671,6 +671,35 @@ body {
   display: none;
 }
 
+/* Something to do now (client/leads.js): a paper note under the top bar. */
+.lead-note {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  top: calc(max(16px, env(safe-area-inset-top)) + 44px);
+  max-width: min(420px, 70vw);
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  pointer-events: none;
+  animation: lead-in 0.35s ease-out;
+}
+
+.lead-note.calm {
+  animation: none;
+}
+
+.lead-note[hidden] {
+  display: none;
+}
+
+@keyframes lead-in {
+  from { transform: translateY(-6px); opacity: 0; }
+}
+
 /* ---- Full screen & phone landscape ---- */
 .fs-btn {
   min-width: 36px;

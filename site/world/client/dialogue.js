@@ -58,6 +58,7 @@ export function createDialogue({ el, speakerEl, stepEl, textEl, optionsEl, nextB
       optionsEl.appendChild(btn);
     };
     const lp = getLife()?.player;
+    option(c.chatMore, "", () => act({ verb: "chat", target: current.agentId }));
     if (lp?.hand) option(c.actions.give(itemName(lp.hand.kind, lang)), "give", () => act({ verb: "give", target: current.agentId }));
     for (const t of lp?.topics || []) {
       const label = TOPICS[t] ? TOPICS[t][lang] || TOPICS[t].zh : t;
